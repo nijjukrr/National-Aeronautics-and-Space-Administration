@@ -1,4 +1,4 @@
-/* Freefall: scroll engine for the Arin Vale portfolio.
+/* Freefall: scroll engine for the Nishanth portfolio.
    One requestAnimationFrame loop reads the scroll position and drives
    both films, the 3D type world and every section after it. */
 (() => {

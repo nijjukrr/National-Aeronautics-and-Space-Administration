@@ -59,7 +59,7 @@ showcase/             scripts that record the site and put it on a monitor photo
 
 ## Making it yours
 
-The name **Arin Vale**, the email, the clients and the four projects are placeholders.
+The name **Nishanth**, the email, the clients and the four projects are placeholders.
 
 - **Name, email, projects, services:** `index.html`.
 - **Words that fly past during the story:** `WORLD`, `LINES` and `CTAS` near the top of `js/main.js`.
