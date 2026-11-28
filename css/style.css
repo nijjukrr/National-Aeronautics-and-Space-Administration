@@ -1,13 +1,13 @@
-/* Freefall: Arin Vale portfolio
+/* Prathibha M. portfolio
    Palette is sampled from the two films: the golden shaft, the fire ring,
    the bone-white glow of the risen figure, and one cool iris for contrast. */
 :root {
   --void: #000;
   --bone: #efe7da;
   --ash: #8a847b;
-  --molten: #ffb23f;
-  --ember: #ff5a1e;
-  --iris: #8c8cff;
+  --molten: #ff9d3d;
+  --ember: #ff6b2c;
+  --iris: #7b8cff;
 
   --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --serif: "Instrument Serif", "Times New Roman", serif;
@@ -487,3 +487,14 @@ html.has-cursor .cursor { display: block; }
 }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+
+/* Personal portfolio refinements */
+.hero-intro { max-width: 28em; }
+.hero-name { letter-spacing: -.075em; }
+.nav-mark { letter-spacing: -.035em; }
+.screen-meta p { max-width: 29em; }
+.contact-mail { font-size: clamp(30px, 6.1vw, 120px); }
+@media (max-width: 760px) {
+  .contact-mail { font-size: clamp(27px, 8vw, 58px); }
+}
