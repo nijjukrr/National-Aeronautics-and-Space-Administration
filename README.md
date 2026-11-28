@@ -15,7 +15,7 @@ This repository holds the code only. The films, frames and images are not includ
 7. **Selected work.** Four case screens stack and recede, each with a sliding title, a spinning disc and circular type.
 8. **About and services.** A manifesto that lights up word by word, a client marquee that follows your scroll, and service rows with a cursor-following preview.
 9. **The portal.** A man walks out of a burning doorway while arches fly past, then the closing call to action.
-10. **Contact.** Email, links, a live Lisbon clock, and "Fall again", which rewinds the whole story.
+10. **Contact.** Email, links, an India-local clock, and "Fall again", which rewinds the whole story.
 
 ## Adding the films
 
