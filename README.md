@@ -1,6 +1,6 @@
-# Prathibha M. — Cinematic Portfolio
+# Nishanth — Cinematic Portfolio
 
-A cinematic portfolio for Prathibha M., a B.Tech Artificial Intelligence and Data Science student. Scrolling drives the experience: frame-by-frame films, 3D typography, project showcases, skills, and contact.
+A cinematic portfolio for Nishanth, a B.Tech Artificial Intelligence and Data Science student. Scrolling drives the experience: frame-by-frame films, 3D typography, project showcases, skills, and contact.
 
 This repository holds the code only. The films, frames and images are not included, so the page shows its layout and type but no footage until you add your own frames (see [Adding the films](#adding-the-films)). The full project with media is at [gireeshkumarreddy/freefall-portfolio](https://github.com/gireeshkumarreddy/freefall-portfolio).
 
@@ -59,7 +59,7 @@ showcase/             scripts that record the site and put it on a monitor photo
 
 ## Making it yours
 
-The previous developer identity and case studies have been replaced with Prathibha's student/developer profile and project descriptions. Review all details, links, images, and contact information before publishing.
+The previous developer identity and case studies have been replaced with Nishanth's student/developer profile and project descriptions. Review all details, links, images, and contact information before publishing.
 
 - **Name, email, projects, services:** `index.html`.
 - **Words that fly past during the story:** `WORLD`, `LINES` and `CTAS` near the top of `js/main.js`.
