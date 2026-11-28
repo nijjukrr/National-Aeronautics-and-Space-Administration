@@ -1,4 +1,4 @@
-/* Freefall: scroll engine for the Arin Vale portfolio.
+/* Portfolio: cinematic scroll engine for Prathibha M.
    One requestAnimationFrame loop reads the scroll position and drives
    both films, the 3D type world and every section after it. */
 (() => {
@@ -182,40 +182,40 @@
   const WORLD = {
     fall: {
       back: [
-        ['Freefall', 'xl ghost'], ['trust the drop', 'serif'], ['Art direction', 'tag'], ['Let go', 'xl'],
-        ['the floor is a rumour', 'serif molten'], ['Gravity', 'l ghost molten'], ['Brand identity', 'tag'],
-        ['No net', 'xl molten'], ['deadline: yesterday', 'serif'], ['Motion design', 'tag'], ['Light', 'l ghost'],
+        ['Build', 'xl ghost'], ['think beyond', 'serif'], ['Artificial Intelligence', 'tag'], ['Create', 'xl'],
+        ['turn data into decisions', 'serif molten'], ['Machine Learning', 'l ghost molten'], ['Problem Solving', 'tag'],
+        ['Code with purpose', 'xl molten'], ['prototype · test · improve', 'serif'], ['Full Stack Development', 'tag'], ['Curiosity', 'l ghost'],
       ],
-      front: [['Fall', 'xxl ghost'], ['Deeper', 'xxl ghost']],
+      front: [['Build', 'xxl ghost'], ['Create', 'xxl ghost']],
     },
     crowd: {
       back: [
-        ['make the logo bigger', 'serif ash'], ['Noise', 'xl ghost ash'], ['can it pop more?', 'serif ash'],
-        ['like theirs, but cheaper', 'serif ash'], ['Same', 'l ash'], ["we've always done it this way", 'serif ash'], ['safe', 'm ash'],
-        ['by friday?', 'serif ash'], ['Echo', 'l ghost ash'], ['does it have to be weird?', 'serif ash'], ['more blue', 'm ash'],
+        ['data without context', 'serif ash'], ['Complexity', 'xl ghost ash'], ['debug the assumption', 'serif ash'],
+        ['learn · build · repeat', 'serif ash'], ['Explore', 'l ash'], ['think critically', 'serif ash'], ['iterate', 'm ash'],
+        ['test the edge cases', 'serif ash'], ['Focus', 'l ghost ash'], ['make it useful', 'serif ash'], ['keep learning', 'm ash'],
       ],
-      front: [['Noise', 'xxl ghost']],
+      front: [['Focus', 'xxl ghost']],
     },
     rise: {
       back: [
-        ['Stand up', 'xl ghost ember'], ['one of one', 'serif'], ['Glow', 'xl molten'], ['still burning', 'serif molten'],
-        ['Original', 'l ghost'], ['louder than the room', 'serif'], ['Unmistakable', 'l ember'],
+        ['Ship it', 'xl ghost ember'], ['one practical solution', 'serif'], ['Innovate', 'xl molten'], ['make it work', 'serif molten'],
+        ['Build better', 'l ghost'], ['curiosity into capability', 'serif'], ['Keep creating', 'l ember'],
       ],
       front: [],
     },
   };
   const LINES = [
-    ['Every idea begins as a fall.', 0.035, 0.17, -0.1],
-    ['No net, no brief. Just gravity and instinct.', 0.13, 0.27, 0.12],
-    ['You learn the shape of things on the way down.', 0.24, 0.38, -0.08],
-    ['Then the light gets louder.', 0.34, 0.47, 0.06],
-    ['And you land in the noise.', 0.485, 0.6, 0],
-    ['The noise clears. Something is still glowing.', 0.62, 0.74, 0],
-    ['Design is whatever is left standing.', 0.765, 0.88, 0],
+    ['Every great build starts with a question.', 0.035, 0.17, -0.1],
+    ['Learn the fundamentals. Then experiment.', 0.13, 0.27, 0.12],
+    ['Turn complex problems into clear steps.', 0.24, 0.38, -0.08],
+    ['Think in systems. Build with purpose.', 0.34, 0.47, 0.06],
+    ['Test, fail, debug, and learn.', 0.485, 0.6, 0],
+    ['A working prototype is only the beginning.', 0.62, 0.74, 0],
+    ['Technology matters when it helps people.', 0.765, 0.88, 0],
   ];
   const CTAS = [
-    ['See the work', 'work', 'fall', -0.3], ['Start a project', 'contact', 'fall', 0.32],
-    ['See the work', 'work', 'rise', 0.3], ['Start a project', 'contact', 'rise', -0.28],
+    ['Explore projects', 'work', 'fall', -0.3], ['Get in touch', 'contact', 'fall', 0.32],
+    ['Explore projects', 'work', 'rise', 0.3], ['Get in touch', 'contact', 'rise', -0.28],
   ];
 
   const P = 900; // must match .world perspective
@@ -898,10 +898,10 @@
     setTimeout(() => { copyBtn.textContent = 'Copy email'; }, 2200);
   });
 
-  // Lisbon clock
+  // Local clock
   const clock = $('#clock');
   const tick = () => {
-    try { clock.textContent = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' }).format(new Date()); }
+    try { clock.textContent = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date()); }
     catch { clock.textContent = new Date().toTimeString().slice(0, 5); }
   };
   tick(); setInterval(tick, 15000);
