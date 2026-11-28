@@ -39,13 +39,14 @@
   scrollTo(0, 0);
 
   // ---------- frame sequences ----------
-  const FALL_N = 465;   // 15.5 s at 30 fps
+  const FALL_N = 1;     // one authored SVG scene, animated procedurally while scrolling
   const PORTAL_N = 239; // 10 s at 24 fps
 
   class Seq {
     constructor(dir, count) {
       this.count = count;
-      this.urls = Array.from({ length: count }, (_, i) => `${dir}/${String(i).padStart(3, '0')}.webp`);
+      const ext = dir === 'assets/fall' ? 'svg' : 'webp';
+      this.urls = Array.from({ length: count }, (_, i) => `${dir}/${String(i).padStart(3, '0')}.${ext}`);
       this.imgs = new Array(count);
       this.ok = new Uint8Array(count);
       this.loaded = 0;
@@ -123,11 +124,39 @@
       if (!a) return null;
       const i1 = Math.min(i0 + 1, seq.count - 1);
       const blend = fr > 0.03 && i1 !== i0 && seq.has(i0) && seq.has(i1);
-      const key = a.src + (blend ? '|' + fr.toFixed(2) : '');
+      const key = a.src + '|p:' + f.toFixed(3) + (blend ? '|' + fr.toFixed(2) : '');
       if (key === this.key) return a;
       this.key = key;
       ctx.globalAlpha = 1;
-      drawCover(ctx, a, c.width, c.height, this.ax, this.ay);
+      if (seq === fall) {
+        const p = clamp(f);
+        const zoom = 1.015 + p * 0.19;
+        const drift = p * 0.035;
+        ctx.save();
+        ctx.translate((1 - zoom) * c.width / 2, (1 - zoom) * c.height / 2 + drift * c.height);
+        ctx.scale(zoom, zoom);
+        drawCover(ctx, a, c.width, c.height, this.ax, this.ay);
+        ctx.restore();
+        const w = c.width, h = c.height;
+        ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.lineCap = 'round';
+        for (let n = 0; n < 34; n++) {
+          const x = ((n * 97.31) % 997) / 997 * w;
+          const y = ((n * 173.77 + p * 1900) % 1300) / 1300 * h;
+          const len = (18 + (n % 7) * 13) * (0.25 + p * 1.7);
+          ctx.strokeStyle = n % 3 ? 'rgba(255,185,91,' + (0.04 + p * 0.12) + ')' : 'rgba(255,235,190,' + (0.03 + p * 0.08) + ')';
+          ctx.lineWidth = n % 4 === 0 ? 1.5 : 0.7;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - p * 5, y + len); ctx.stroke();
+        }
+        for (let n = 0; n < 48; n++) {
+          const x = ((n * 61.7) % 991) / 991 * w;
+          const y = ((n * 113.9 + p * 2300) % 997) / 997 * h;
+          ctx.fillStyle = 'rgba(255,198,112,' + (0.08 + p * 0.2) + ')';
+          ctx.beginPath(); ctx.arc(x, y, 0.6 + (n % 3) * 0.45, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      } else {
+        drawCover(ctx, a, c.width, c.height, this.ax, this.ay);
+      }
       if (blend) {
         ctx.globalAlpha = fr;
         drawCover(ctx, seq.imgs[i1], c.width, c.height, this.ax, this.ay);
@@ -170,13 +199,7 @@
   const CUT = 0.47;     // hard cut from the shaft to the crowd, hidden in the flash
   const SHOCK = 0.585;  // fire ring leaves the figure
   const FRAME_KEYS = [[0, 0], [0.42, 205], [CUT, 217], [0.58, 270], [0.67, 312], [0.86, 464], [1, 464]];
-  const frameAt = (p) => {
-    for (let i = 1; i < FRAME_KEYS.length; i++) {
-      const [p1, v1] = FRAME_KEYS[i];
-      if (p <= p1) { const [p0, v0] = FRAME_KEYS[i - 1]; return lerp(v0, v1, (p - p0) / (p1 - p0)); }
-    }
-    return FALL_N - 1;
-  };
+  const frameAt = (p) => p; // procedural fall motion is driven continuously by scroll progress
 
   // ---------- 3D type world ----------
   const WORLD = {
