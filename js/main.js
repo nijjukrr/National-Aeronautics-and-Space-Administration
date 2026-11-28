@@ -1,4 +1,4 @@
-/* Portfolio: cinematic scroll engine for Prathibha M.
+/* Portfolio: cinematic scroll engine for Nishanth
    One requestAnimationFrame loop reads the scroll position and drives
    both films, the 3D type world and every section after it. */
 (() => {
