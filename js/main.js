@@ -45,8 +45,7 @@
   class Seq {
     constructor(dir, count) {
       this.count = count;
-      const ext = dir === 'assets/fall' ? 'svg' : 'webp';
-      this.urls = Array.from({ length: count }, (_, i) => `${dir}/${String(i).padStart(3, '0')}.${ext}`);
+      this.urls = dir === 'assets/fall' ? [`${dir}/sequence-sheet.webp`] : Array.from({ length: count }, (_, i) => `${dir}/${String(i).padStart(3, '0')}.webp`);
       this.imgs = new Array(count);
       this.ok = new Uint8Array(count);
       this.loaded = 0;
@@ -104,6 +103,16 @@
     ctx.drawImage(img, (w - dw) * ax, (h - dh) * ay, dw, dh);
   }
 
+
+  function drawSheetCrop(ctx, img, frame, w, h, ax, ay) {
+    const col = frame % 2, row = Math.floor(frame / 2);
+    const sx = col * (img.naturalWidth / 2), sy = row * (img.naturalHeight / 2);
+    const sw = img.naturalWidth / 2, sh = img.naturalHeight / 2;
+    const scale = Math.max(w / sw, h / sh);
+    const dw = sw * scale, dh = sh * scale;
+    ctx.drawImage(img, sx, sy, sw, sh, (w - dw) * ax, (h - dh) * ay, dw, dh);
+  }
+
   // Draws a fractional frame: frame n, then frame n+1 on top at the leftover alpha
   class Film {
     constructor(canvas, seq, ax, ay, maxDpr) {
@@ -129,27 +138,38 @@
       this.key = key;
       ctx.globalAlpha = 1;
       if (seq === fall) {
+        // Four photo-real scenes are packed into one lightweight sprite sheet.
+        // Scroll crossfades between them while the camera pushes into the shaft.
         const p = clamp(f);
-        const zoom = 1.015 + p * 0.19;
-        const drift = p * 0.035;
+        const framePos = p * 3;
+        const first = Math.floor(framePos);
+        const second = Math.min(3, first + 1);
+        const mix = framePos - first;
+        const zoom = 1.02 + p * 0.24;
+        const drift = p * 0.055;
         ctx.save();
         ctx.translate((1 - zoom) * c.width / 2, (1 - zoom) * c.height / 2 + drift * c.height);
         ctx.scale(zoom, zoom);
-        drawCover(ctx, a, c.width, c.height, this.ax, this.ay);
+        drawSheetCrop(ctx, a, first, c.width, c.height, this.ax, this.ay);
+        if (mix > 0.01 && second !== first) {
+          ctx.globalAlpha = mix;
+          drawSheetCrop(ctx, a, second, c.width, c.height, this.ax, this.ay);
+          ctx.globalAlpha = 1;
+        }
         ctx.restore();
         const w = c.width, h = c.height;
         ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.lineCap = 'round';
-        for (let n = 0; n < 34; n++) {
+        for (let n = 0; n < 42; n++) {
           const x = ((n * 97.31) % 997) / 997 * w;
-          const y = ((n * 173.77 + p * 1900) % 1300) / 1300 * h;
-          const len = (18 + (n % 7) * 13) * (0.25 + p * 1.7);
-          ctx.strokeStyle = n % 3 ? 'rgba(255,185,91,' + (0.04 + p * 0.12) + ')' : 'rgba(255,235,190,' + (0.03 + p * 0.08) + ')';
+          const y = ((n * 173.77 + p * 2300) % 1300) / 1300 * h;
+          const len = (16 + (n % 7) * 14) * (0.25 + p * 2.1);
+          ctx.strokeStyle = n % 3 ? 'rgba(255,185,91,' + (0.045 + p * 0.13) + ')' : 'rgba(255,235,190,' + (0.03 + p * 0.09) + ')';
           ctx.lineWidth = n % 4 === 0 ? 1.5 : 0.7;
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - p * 5, y + len); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - p * 7, y + len); ctx.stroke();
         }
-        for (let n = 0; n < 48; n++) {
+        for (let n = 0; n < 54; n++) {
           const x = ((n * 61.7) % 991) / 991 * w;
-          const y = ((n * 113.9 + p * 2300) % 997) / 997 * h;
+          const y = ((n * 113.9 + p * 2700) % 997) / 997 * h;
           ctx.fillStyle = 'rgba(255,198,112,' + (0.08 + p * 0.2) + ')';
           ctx.beginPath(); ctx.arc(x, y, 0.6 + (n % 3) * 0.45, 0, Math.PI * 2); ctx.fill();
         }
