@@ -743,6 +743,7 @@
   // ---------- sound: synthesised, so it can follow your scroll ----------
   const Sound = {
     ctx: null, on: false,
+    spiderAudio: null, portalAudio: null,
     init() {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return false;
@@ -774,6 +775,19 @@
         o.connect(this.droneLP); o.start();
       });
       this.droneLP.connect(this.droneG).connect(this.master);
+
+      // Spider-Man native video audio element
+      if (!this.spiderAudio) {
+        this.spiderAudio = new Audio('assets/fall/spiderman_audio.mp3');
+        this.spiderAudio.loop = true;
+        this.spiderAudio.volume = 0;
+      }
+      // Orange portal reveal native audio element
+      if (!this.portalAudio) {
+        this.portalAudio = new Audio('assets/portal/portal_audio.mp3');
+        this.portalAudio.loop = true;
+        this.portalAudio.volume = 0;
+      }
       return true;
     },
     set(on) {
@@ -782,6 +796,10 @@
       if (this.ctx) {
         if (on) this.ctx.resume();
         this.master.gain.setTargetAtTime(on ? 0.8 : 0, this.ctx.currentTime, 0.25);
+      }
+      if (!on) {
+        if (this.spiderAudio) { this.spiderAudio.volume = 0; this.spiderAudio.pause(); }
+        if (this.portalAudio) { this.portalAudio.volume = 0; this.portalAudio.pause(); }
       }
       const btn = $('#soundBtn');
       btn.setAttribute('aria-pressed', String(on));
@@ -803,6 +821,34 @@
       const open = S.portalOpen || 0;
       this.droneG.gain.setTargetAtTime(open * 0.09, t, 0.4);
       this.droneLP.frequency.setTargetAtTime(220 + open * 900, t, 0.4);
+
+      // Spider-Man native video audio during fall
+      if (this.spiderAudio) {
+        const spiderActive = inStory && p >= 0.02 && p < 0.86;
+        if (spiderActive) {
+          const spVol = sstep(0.02, 0.08, p) * (1 - sstep(0.81, 0.86, p)) * 0.85;
+          this.spiderAudio.volume = clamp(spVol, 0, 1);
+          if (this.spiderAudio.paused && spVol > 0.05) this.spiderAudio.play().catch(() => {});
+        } else {
+          this.spiderAudio.volume = 0;
+          if (!this.spiderAudio.paused) this.spiderAudio.pause();
+        }
+      }
+
+      // Exact orange_portal_reveal native audio during portal
+      if (this.portalAudio && layout.portal) {
+        const lp = layout.portal;
+        const inPortal = S.y + S.H >= lp.top && S.y <= lp.top + lp.h;
+        if (inPortal) {
+          const w = clamp((S.y - lp.top) / (lp.h - S.H));
+          const pVol = sstep(0.04, 0.2, w) * (1 - sstep(0.85, 0.98, w)) * 0.95;
+          this.portalAudio.volume = clamp(pVol, 0, 1);
+          if (this.portalAudio.paused && pVol > 0.05) this.portalAudio.play().catch(() => {});
+        } else {
+          this.portalAudio.volume = 0;
+          if (!this.portalAudio.paused) this.portalAudio.pause();
+        }
+      }
     },
     boom(power) {
       if (!this.on) return;
@@ -963,10 +1009,10 @@
   // Preload scroll-scrubbed Spider-Man & portal frames in the background
   fall.load(8).then(() => portal.load(4));
 
-  // Preload professor photo before enabling the reveal
+  // Preload opening portrait before enabling the reveal
   const profImg = new Image();
   profImg.onload = () => { spot.imgReady = true; };
-  profImg.src = 'assets/intro/professor.webp';
+  profImg.src = 'assets/intro/opening_portrait.webp';
   if (profImg.complete && profImg.naturalWidth > 0) spot.imgReady = true;
 
   function moveSpotlight(x, y) {

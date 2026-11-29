@@ -255,22 +255,22 @@ html.has-cursor .cursor { display: block; }
 .world--back { z-index: 2; }
 .world--front {
   z-index: 7; mix-blend-mode: normal;
-  -webkit-mask-image: radial-gradient(ellipse 34% 48% at 50% 50%, rgba(0, 0, 0, .06) 0%, rgba(0, 0, 0, .18) 58%, #000 100%);
-          mask-image: radial-gradient(ellipse 34% 48% at 50% 50%, rgba(0, 0, 0, .06) 0%, rgba(0, 0, 0, .18) 58%, #000 100%);
+  -webkit-mask-image: radial-gradient(ellipse 42% 52% at 50% 50%, rgba(0, 0, 0, .08) 0%, rgba(0, 0, 0, .28) 45%, #000 78%);
+          mask-image: radial-gradient(ellipse 42% 52% at 50% 50%, rgba(0, 0, 0, .08) 0%, rgba(0, 0, 0, .28) 45%, #000 78%);
 }
 .world--ui { z-index: 8; }
 .cam { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
-.wi { position: absolute; left: 0; top: 0; white-space: nowrap; transform-style: preserve-3d; will-change: transform, opacity; opacity: 0; backface-visibility: hidden; color: #ffffff; text-shadow: 0 2px 20px rgba(0, 0, 0, .88), 0 0 8px rgba(0, 0, 0, .65); }
+.wi { position: absolute; left: 0; top: 0; white-space: nowrap; transform-style: preserve-3d; will-change: transform, opacity; opacity: 0; backface-visibility: hidden; color: #ffffff; text-shadow: 0 3px 24px rgba(0, 0, 0, .92), 0 1px 6px rgba(0, 0, 0, .75); }
 .wi > span { display: block; transform: translate(-50%, -50%); }
 
 /* world type scale */
-.wi.xxl { font-size: clamp(120px, 26vw, 520px); font-weight: 900; font-variation-settings: "wdth" 125; letter-spacing: -.05em; line-height: .8; text-transform: uppercase; }
-.wi.xl  { font-size: clamp(72px, 11vw, 230px); font-weight: 900; font-variation-settings: "wdth" 125; letter-spacing: -.045em; line-height: .82; text-transform: uppercase; }
-.wi.l   { font-size: clamp(44px, 7vw, 140px); font-weight: 800; font-variation-settings: "wdth" 112; letter-spacing: -.035em; line-height: .86; text-transform: uppercase; }
-.wi.m   { font-size: clamp(26px, 3.4vw, 64px); font-weight: 700; font-variation-settings: "wdth" 70; letter-spacing: -.01em; }
-.wi.serif { font-family: var(--serif); font-style: italic; font-size: clamp(24px, 3vw, 56px); letter-spacing: -.01em; }
-.wi.tag > span { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-variation-settings: "wdth" 88; padding: .9em 1.5em; border: 1px solid currentColor; border-radius: 999px; }
-.wi.line > span { font-family: var(--serif); font-style: italic; font-size: clamp(28px, 3.6vw, 68px); line-height: 1.02; letter-spacing: -.015em; white-space: normal; width: min(88vw, 13em); text-align: center; }
+.wi.xxl { font-size: clamp(120px, 26vw, 520px); font-weight: 900; font-variation-settings: "wdth" 125; letter-spacing: -.05em; line-height: .8; text-transform: uppercase; color: #ffffff; -webkit-text-stroke: 0; }
+.wi.xl  { font-size: clamp(72px, 11vw, 230px); font-weight: 900; font-variation-settings: "wdth" 125; letter-spacing: -.045em; line-height: .82; text-transform: uppercase; color: #ffffff; -webkit-text-stroke: 0; }
+.wi.l   { font-size: clamp(44px, 7vw, 140px); font-weight: 800; font-variation-settings: "wdth" 112; letter-spacing: -.035em; line-height: .86; text-transform: uppercase; color: #ffffff; -webkit-text-stroke: 0; }
+.wi.m   { font-size: clamp(26px, 3.4vw, 64px); font-weight: 700; font-variation-settings: "wdth" 70; letter-spacing: -.01em; color: #ffffff; }
+.wi.serif { font-family: var(--serif); font-style: italic; font-size: clamp(24px, 3vw, 56px); letter-spacing: -.01em; color: #ffffff; }
+.wi.tag > span { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-variation-settings: "wdth" 88; padding: .9em 1.5em; border: 1px solid rgba(255, 255, 255, .7); border-radius: 999px; color: #ffffff; background: rgba(0, 0, 0, .35); }
+.wi.line > span { font-family: var(--serif); font-style: italic; font-size: clamp(28px, 3.6vw, 68px); line-height: 1.02; letter-spacing: -.015em; white-space: normal; width: min(88vw, 13em); text-align: center; color: #ffffff; }
 .wi.ghost { color: #ffffff; -webkit-text-stroke: 0; }
 .wi.molten { color: #ffffff; } .wi.ghost.molten { color: #ffffff; -webkit-text-stroke: 0; }
 .wi.ember { color: #ffffff; }  .wi.ghost.ember { color: #ffffff; -webkit-text-stroke: 0; }
@@ -355,7 +355,7 @@ html.has-cursor .cursor { display: block; }
 .film canvas { display: block; width: 100%; height: 100%; }
 .index-center-img {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: contain; background: #000;
+  object-fit: cover; background: transparent;
   opacity: 0; pointer-events: none;
   border-radius: 4px;
   will-change: opacity;
