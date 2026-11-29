@@ -1,0 +1,7 @@
+.git
+.gitignore
+opening intro/
+__pycache__/
+showcase/
+server.py
+*.log
