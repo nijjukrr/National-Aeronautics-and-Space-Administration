@@ -118,21 +118,14 @@
     }
     render(f) {
       const { seq, ctx, c } = this;
-      const i0 = Math.floor(f), fr = f - i0;
+      const i0 = Math.round(f);
       const a = seq.get(i0);
       if (!a) return null;
-      const i1 = Math.min(i0 + 1, seq.count - 1);
-      const blend = fr > 0.03 && i1 !== i0 && seq.has(i0) && seq.has(i1);
-      const key = a.src + (blend ? '|' + fr.toFixed(2) : '');
+      const key = a.src;
       if (key === this.key) return a;
       this.key = key;
       ctx.globalAlpha = 1;
       drawCover(ctx, a, c.width, c.height, this.ax, this.ay);
-      if (blend) {
-        ctx.globalAlpha = fr;
-        drawCover(ctx, seq.imgs[i1], c.width, c.height, this.ax, this.ay);
-        ctx.globalAlpha = 1;
-      }
       return a;
     }
   }
@@ -162,14 +155,14 @@
 
   const fall = new Seq('assets/fall', FALL_N);
   const portal = new Seq('assets/portal', PORTAL_N);
-  const filmFall = new Film($('#filmCanvas'), fall, 0.5, 0.5, 1.75);
-  const filmPortal = new Film($('#portalCanvas'), portal, 0.5, 0.45, 1.5);
+  const filmFall = new Film($('#filmCanvas'), fall, 0.5, 0.5, 1.35);
+  const filmPortal = new Film($('#portalCanvas'), portal, 0.5, 0.45, 1.35);
   const ambient = new Ambient($('#ambient'));
 
   // ---------- story timeline (in story progress 0..1) ----------
   const CUT = 0.47;     // hard cut from the shaft to the crowd, hidden in the flash
   const SHOCK = 0.585;  // fire ring leaves the figure
-  const FRAME_KEYS = [[0, 0], [0.42, 205], [CUT, 217], [0.58, 270], [0.67, 312], [0.86, 464], [1, 464]];
+  const FRAME_KEYS = [[0, 0], [0.86, 424], [1, 424]];
   const frameAt = (p) => {
     for (let i = 1; i < FRAME_KEYS.length; i++) {
       const [p1, v1] = FRAME_KEYS[i];
@@ -314,7 +307,9 @@
 
   // ---------- DOM refs ----------
   const stageInner = $('.stage-inner');
+  const openingBg = $('#openingBg');
   const filmEl = $('#film');
+  const indexCenterImg = $('#indexCenterImg');
   const vignette = $('.vignette');
   const ambientEl = $('#ambient');
   const cams = $$('.world .cam');
@@ -349,18 +344,8 @@
   const layout = {};
   let baseFeather = 18;
 
-  // ---------- arches for the portal tunnel ----------
+  // ---------- arches for the portal tunnel (removed as requested) ----------
   const arches = [];
-  (() => {
-    const words = ['step through', '', 'this way', '', 'come in', '', 'step through', '', 'almost there', ''];
-    words.forEach((w) => {
-      const el = document.createElement('div');
-      el.className = 'arch';
-      if (w) { const s = document.createElement('span'); s.textContent = w; el.appendChild(s); }
-      tunnelCam.appendChild(el);
-      arches.push({ el });
-    });
-  })();
 
   // ---------- manifesto words ----------
   const manifesto = $('#manifesto');
@@ -421,9 +406,11 @@
     shock.style.top = f1((fh - dh) / 2 + 0.43 * dh) + 'px';
 
     // the portal's centre in the walk-out shot
-    const ps = Math.max(S.W / 1600, S.H / 900);
-    const pdh = 900 * ps;
-    tunnelCam.style.top = f1((S.H - pdh) * 0.45 + 0.44 * pdh) + 'px';
+    if (tunnelCam) {
+      const ps = Math.max(S.W / 1600, S.H / 900);
+      const pdh = 900 * ps;
+      tunnelCam.style.top = f1((S.H - pdh) * 0.45 + 0.44 * pdh) + 'px';
+    }
 
     marquees.forEach((m) => { m.half = m.track.scrollWidth / 2; });
   }
@@ -435,9 +422,38 @@
     const p = clamp((S.y - L.top) / (L.h - S.H));
     const { W, H } = S;
 
-    // film + ambient
-    const img = filmFall.render(frameAt(p));
-    if (img) ambient.draw(img);
+    // opening intro video & Spider-Man film dissolve:
+    // Film is on top (z-index 5). As user scrolls from p = 0.004 to p = 0.045,
+    // film dissolves smoothly over openingBg. openingBg stays solid behind it until
+    // film is fully opaque, eliminating any black void, dimming, or hollow gaps.
+    const filmFade = sstep(0.004, 0.045, p);
+    filmEl.style.opacity = f2(filmFade);
+    filmEl.style.visibility = filmFade <= 0.005 ? 'hidden' : 'visible';
+
+    if (openingBg) {
+      const bgVis = filmFade < 0.99;
+      openingBg.style.visibility = bgVis ? 'visible' : 'hidden';
+      openingBg.style.opacity = bgVis ? '1' : '0';
+    }
+
+    if (introVideo) {
+      if (filmFade >= 0.98 && !introVideo.paused) {
+        introVideo.pause();
+      } else if (filmFade < 0.5 && introVideo.paused && S.entered && !introVideo.ended) {
+        introVideo.play().catch(() => {});
+      }
+    }
+
+    // Direct, responsive frame mapping:
+    // Lenis already applies continuous physics damping to scroll position,
+    // so targetFallF is already continuous. Direct mapping ensures every frame
+    // renders cleanly with zero lag, zero stutter, and zero frame skipping.
+    const targetFallF = frameAt(p);
+    S.smoothFallF = (lenis && !reduce) ? targetFallF : lerp(S.smoothFallF ?? targetFallF, targetFallF, 0.4);
+    if (filmFade > 0.005) {
+      const img = filmFall.render(S.smoothFallF);
+      if (img) ambient.draw(img);
+    }
 
     // camera follows the pointer
     const camT = `rotateX(${f2(-S.smy * 7)}deg) rotateY(${f2(S.smx * 10)}deg)`;
@@ -492,11 +508,11 @@
       el.style.opacity = f2(lt * (1 - ex));
     });
 
-    // index: the film shrinks into one tile among the work
+    // index: the scroll film shrinks into one tile among the work and crossfades to center photo
     const iq = easeInOut(norm(p, 0.86, 0.97));
     const drift = norm(p, 0.975, 1);
     filmEl.style.transform = `translateX(-50%) translate3d(${f1(S.smx * -14 * iq)}px,${f1(-drift * H * 0.08)}px,0) scale(${(lerp(1, 0.36, iq)).toFixed(4)})`;
-    filmEl.style.setProperty('--f', f1(lerp(baseFeather, 0, iq)) + '%');
+    if (indexCenterImg) indexCenterImg.style.opacity = f2(sstep(0.84, 0.91, p));
     vignette.style.opacity = f2(1 - iq * 0.7);
     ambientEl.style.opacity = f2(0.5 * (1 - iq * 0.75));
 
@@ -616,7 +632,9 @@
     const L = layout.portal;
     if (S.y + S.H < L.top || S.y > L.top + L.h) { S.portalOpen = 0; return; }
     const w = clamp((S.y - L.top) / (L.h - S.H));
-    filmPortal.render(norm(w, 0.02, 0.76) * (PORTAL_N - 1));
+    const targetPortalF = norm(w, 0.02, 0.76) * (PORTAL_N - 1);
+    S.smoothPortalF = S.smoothPortalF === undefined ? targetPortalF : lerp(S.smoothPortalF, targetPortalF, reduce ? 1 : 0.12);
+    filmPortal.render(S.smoothPortalF);
 
     const push = sstep(0.76, 1, w);
     portalCanvas.style.transform = `scale(${(1 + push * 0.32).toFixed(4)}) translate3d(${f1(S.smx * -10)}px,${f1(S.smy * -8)}px,0)`;
@@ -825,15 +843,19 @@
       o.start(t); o.stop(t + 0.08);
     },
   };
-  $('#soundBtn').addEventListener('click', () => Sound.set(!Sound.on));
+  $('#soundBtn').addEventListener('click', () => {
+    const nextOn = !Sound.on;
+    Sound.set(nextOn);
+    if (introVideo) introVideo.muted = !nextOn;
+  });
 
   // ---------- smooth scroll ----------
   const lenis = typeof window.Lenis === 'function'
     ? new window.Lenis({
-      duration: 1.3,
+      duration: 1.8,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: !reduce,
-      wheelMultiplier: 0.85,
+      wheelMultiplier: 0.65,
       touchMultiplier: 1.4,
     })
     : null;
@@ -906,34 +928,193 @@
   };
   tick(); setInterval(tick, 15000);
 
-  // ---------- loader + enter ----------
+  // ---------- loader + interactive canvas spotlight reveal + enter ----------
   const loader = $('#loader');
+  const loaderCanvas = $('#loaderCanvas');
+  const lCtx = loaderCanvas ? loaderCanvas.getContext('2d') : null;
   const loadPct = $('#loadPct'), loadFill = $('#loadFill');
+  const introVideo = $('#introVideo');
+  const introReplayBtn = $('#introReplayBtn');
+
   $$('.hn').forEach((el, i) => { el.style.transitionDelay = `${0.25 + i * 0.055}s`; });
 
-  function enter(withSound) {
+  // Spotlight state for the split-face reveal on the opening screen
+  const spot = {
+    x: S.W / 2, y: S.H / 2,
+    tx: S.W / 2, ty: S.H / 2,
+    r: 0, tr: 0,
+    imgReady: false, expanding: false,
+    w: 0, h: 0, dpr: 1,
+  };
+
+  function resizeLoaderCanvas() {
+    if (!loaderCanvas) return;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    spot.dpr = dpr;
+    spot.w = innerWidth;
+    spot.h = innerHeight;
+    loaderCanvas.width = Math.max(2, Math.round(spot.w * dpr));
+    loaderCanvas.height = Math.max(2, Math.round(spot.h * dpr));
+  }
+  resizeLoaderCanvas();
+  addEventListener('resize', resizeLoaderCanvas);
+
+  // Preload scroll-scrubbed Spider-Man & portal frames in the background
+  fall.load(8).then(() => portal.load(4));
+
+  // Preload split-face image before enabling the reveal
+  const fusionImg = new Image();
+  fusionImg.onload = () => { spot.imgReady = true; };
+  fusionImg.src = 'assets/intro/iron_man_fusion.webp';
+  if (fusionImg.complete && fusionImg.naturalWidth > 0) spot.imgReady = true;
+
+  function moveSpotlight(x, y) {
+    if (!spot.imgReady || spot.expanding || S.entered) return;
+    spot.tx = x;
+    spot.ty = y;
+    spot.tr = S.W < 760 ? 120 : 165;
+  }
+  addEventListener('pointermove', (e) => moveSpotlight(e.clientX, e.clientY), { passive: true });
+  addEventListener('mousemove', (e) => moveSpotlight(e.clientX, e.clientY), { passive: true });
+  addEventListener('touchstart', (e) => {
+    if (e.touches[0]) moveSpotlight(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (e.touches[0]) moveSpotlight(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+
+  function updateSpotlight() {
+    if (!loader || !lCtx || S.entered) return;
+    const ease = reduce ? 1 : (spot.expanding ? 0.08 : 0.18);
+    spot.x = lerp(spot.x, spot.tx, ease);
+    spot.y = lerp(spot.y, spot.ty, ease);
+    spot.r = lerp(spot.r, spot.tr, ease);
+
+    const cw = loaderCanvas.width, ch = loaderCanvas.height;
+    lCtx.setTransform(1, 0, 0, 1, 0, 0);
+    lCtx.globalCompositeOperation = 'source-over';
+    lCtx.clearRect(0, 0, cw, ch);
+
+    if (!spot.imgReady || spot.r < 0.5) return;
+
+    // 1. Draw the split-face image smaller & centered above the entry buttons
+    lCtx.save();
+    const iw = fusionImg.naturalWidth, ih = fusionImg.naturalHeight;
+    const s = Math.min((cw * 0.55) / iw, (ch * 0.62) / ih);
+    const dw = iw * s, dh = ih * s;
+    const dx = (cw - dw) * 0.5;
+    const dy = (ch - dh) * 0.42;
+    lCtx.drawImage(fusionImg, dx, dy, dw, dh);
+
+    // 2. Mask everything outside the soft radial spotlight
+    const sx = spot.x * spot.dpr;
+    const sy = spot.y * spot.dpr;
+    const sr = spot.r * spot.dpr;
+    const maskGrad = lCtx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+    maskGrad.addColorStop(0, 'rgba(0,0,0,1)');
+    maskGrad.addColorStop(0.45, 'rgba(0,0,0,0.92)');
+    maskGrad.addColorStop(0.75, 'rgba(0,0,0,0.35)');
+    maskGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    lCtx.globalCompositeOperation = 'destination-in';
+    lCtx.fillStyle = maskGrad;
+    lCtx.fillRect(0, 0, cw, ch);
+    lCtx.restore();
+
+    // 3. Subtle golden outer flashlight glow
+    if (!spot.expanding) {
+      lCtx.save();
+      const glowR = sr * 1.25;
+      const glowGrad = lCtx.createRadialGradient(sx, sy, sr * 0.25, sx, sy, glowR);
+      glowGrad.addColorStop(0, 'rgba(255, 178, 63, 0.18)');
+      glowGrad.addColorStop(0.55, 'rgba(255, 90, 30, 0.07)');
+      glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      lCtx.globalCompositeOperation = 'screen';
+      lCtx.fillStyle = glowGrad;
+      lCtx.fillRect(0, 0, cw, ch);
+      lCtx.restore();
+    }
+  }
+
+  function finishEnter(withSound) {
     if (S.entered) return;
     S.entered = true;
-    if (withSound) Sound.set(true);
     loader.classList.add('is-out');
     document.body.classList.remove('is-locked');
     html.classList.add('is-entered');
     if (lenis) lenis.start();
     measure();
     setTimeout(() => loader.remove(), 1300);
-  }
-  $$('[data-enter]').forEach((b) => b.addEventListener('click', () => enter(b.dataset.enter === 'sound')));
 
-  fall.load(8, (r) => {
-    const v = Math.round(r * 100);
-    loadPct.textContent = v;
-    loadFill.style.height = v + '%';
-  }).then(() => {
-    portal.load(3);
+    if (introVideo) {
+      introVideo.muted = !withSound;
+      introVideo.currentTime = 0;
+      introVideo.play().catch(() => {
+        introVideo.muted = true;
+        introVideo.play().catch(() => {});
+      });
+    }
+  }
+
+  function enter(withSound) {
+    if (S.entered || spot.expanding) return;
+    spot.expanding = true;
+    if (withSound) Sound.set(true);
+
+    // Expand spotlight to reveal the full split-face image before entering the video
+    spot.tx = S.W / 2;
+    spot.ty = S.H / 2;
+    spot.tr = Math.hypot(S.W, S.H) * 1.15;
+    if (loader) loader.classList.add('is-revealing');
+
+    setTimeout(() => finishEnter(withSound), reduce ? 50 : 1050);
+  }
+  $$('[data-enter]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    enter(b.dataset.enter === 'sound');
+  }));
+
+  if (introVideo) {
+    introVideo.addEventListener('ended', () => {
+      if (introReplayBtn) introReplayBtn.classList.add('is-visible');
+    });
+    introVideo.addEventListener('play', () => {
+      if (introReplayBtn) introReplayBtn.classList.remove('is-visible');
+    });
+  }
+  if (introReplayBtn && introVideo) {
+    introReplayBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      introVideo.muted = !Sound.on;
+      introVideo.currentTime = 0;
+      introVideo.play().catch(() => {});
+      introReplayBtn.classList.remove('is-visible');
+    });
+  }
+
+  let readyDone = false;
+  const setReady = () => {
+    if (readyDone) return;
+    readyDone = true;
+    loadPct.textContent = '100';
+    loadFill.style.height = '100%';
     loader.classList.add('is-ready');
     const first = $('[data-enter="sound"]');
     if (first && !S.entered) first.focus({ preventScroll: true });
-  });
+  };
+
+  if (introVideo) {
+    if (introVideo.readyState >= 2) setReady();
+    else {
+      introVideo.addEventListener('canplay', setReady, { once: true });
+      introVideo.addEventListener('loadeddata', setReady, { once: true });
+      setTimeout(setReady, 500);
+    }
+  } else {
+    setTimeout(setReady, 300);
+  }
+
+  window.addEventListener('keydown', (e) => { if (!S.entered && loader.classList.contains('is-ready') && (e.key === ' ' || e.key === 'Enter')) enter(true); });
 
   // ---------- main loop ----------
   buildWorld();
@@ -941,6 +1122,85 @@
   addEventListener('resize', () => { clearTimeout(measure.t); measure.t = setTimeout(measure, 120); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
   addEventListener('load', measure);
+
+  // ---------- Auto Assist smooth cinematic glide ----------
+  const autoAssistBtn = $('#autoAssistBtn');
+  S.autoAssist = false;
+
+  function stopAutoAssist(cancelLenis = true) {
+    if (!S.autoAssist) return;
+    S.autoAssist = false;
+    if (autoAssistBtn) {
+      autoAssistBtn.classList.remove('is-on');
+      autoAssistBtn.setAttribute('aria-pressed', 'false');
+      autoAssistBtn.textContent = 'Auto Assist';
+    }
+    if (cancelLenis && lenis) {
+      lenis.stop();
+      lenis.start();
+    }
+  }
+
+  function startAutoAssist() {
+    if (!S.entered) return;
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - S.H);
+    if (maxScroll <= 0) return;
+
+    // If already at or near the bottom, rewind to top first
+    if (window.scrollY >= maxScroll - 40) {
+      if (lenis) lenis.scrollTo(0, { immediate: true });
+      else window.scrollTo(0, 0);
+    }
+
+    S.autoAssist = true;
+    if (autoAssistBtn) {
+      autoAssistBtn.classList.add('is-on');
+      autoAssistBtn.setAttribute('aria-pressed', 'true');
+      autoAssistBtn.textContent = 'Pause Auto';
+    }
+
+    const remaining = Math.max(0, maxScroll - window.scrollY);
+    // Smooth cinematic speed (~680px/s: comfortable reading & viewing pace)
+    const duration = Math.max(1, remaining / 680);
+
+    if (lenis) {
+      lenis.scrollTo(maxScroll, {
+        duration: duration,
+        easing: (t) => t, // constant linear velocity: zero jitter, perfectly smooth!
+        lock: false,
+        force: true,
+        onComplete: () => stopAutoAssist(false)
+      });
+    }
+  }
+
+  function toggleAutoAssist() {
+    if (S.autoAssist) {
+      stopAutoAssist(true);
+    } else {
+      startAutoAssist();
+    }
+  }
+
+  if (autoAssistBtn) {
+    autoAssistBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleAutoAssist();
+    });
+  }
+
+  // Instantly pause Auto Assist when user touches or scrolls manually
+  const onUserInterruptedScroll = () => {
+    if (S.autoAssist) stopAutoAssist(true);
+  };
+  window.addEventListener('wheel', onUserInterruptedScroll, { passive: true });
+  window.addEventListener('touchstart', onUserInterruptedScroll, { passive: true });
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Space', 'Home', 'End'].includes(e.code)) {
+      onUserInterruptedScroll();
+    }
+  }, { passive: true });
 
   let last = performance.now();
   function loop(now) {
@@ -950,6 +1210,18 @@
   function step(now) {
     const dt = Math.min(64, now - last);
     last = now;
+
+    // Fallback if Lenis is unavailable
+    if (S.autoAssist && S.entered && !lenis && !html.classList.contains('menu-open')) {
+      const maxY = Math.max(0, document.documentElement.scrollHeight - S.H);
+      if (window.scrollY >= maxY - 4) {
+        stopAutoAssist(false);
+      } else {
+        const nextY = Math.min(maxY, window.scrollY + (dt / 1000) * 680);
+        window.scrollTo(0, nextY);
+      }
+    }
+
     if (lenis) lenis.raf(now);
     const y = window.scrollY;
     S.vel = lerp(S.vel, y - S.y, 0.3);
@@ -959,6 +1231,7 @@
     S.smx = lerp(S.smx, S.mx, 0.06);
     S.smy = lerp(S.smy, S.my, 0.06);
 
+    updateSpotlight();
     updateStory();
     updateWork();
     updateAbout();

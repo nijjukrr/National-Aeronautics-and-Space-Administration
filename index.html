@@ -9,18 +9,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-<link rel="preload" as="image" href="assets/fall/000.webp">
-<link rel="stylesheet" href="css/style.css">
+<link rel="preload" as="image" href="assets/intro/iron_man_fusion.webp">
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body class="is-locked">
 
 <!-- ============ LOADER ============ -->
 <div class="loader" id="loader" role="dialog" aria-label="Loading">
+  <canvas class="loader-canvas" id="loaderCanvas" aria-hidden="true"></canvas>
   <div class="loader-shaft"><i id="loadFill"></i></div>
-  <p class="loader-status"><span id="loadPct">0</span>% of the fall loaded</p>
-  <div class="loader-actions">
-    <button class="btn btn--solid" data-enter="sound" data-cursor="Jump">Enter with sound</button>
-    <button class="btn" data-enter="mute" data-cursor="Jump">Enter without sound</button>
+  <div class="loader-bottom">
+    <p class="loader-status"><span id="loadPct">0</span>% of the fall loaded</p>
+    <div class="loader-actions">
+      <button class="btn btn--solid" data-enter="sound" data-cursor="Jump">Enter with sound</button>
+      <button class="btn" data-enter="mute" data-cursor="Jump">Enter without sound</button>
+    </div>
   </div>
 </div>
 
@@ -51,9 +54,12 @@
   <p class="menu-foot">Press Esc to close</p>
 </nav>
 
-<div class="hud" aria-hidden="true">
+<div class="hud">
   <div class="hud-chapter"><span class="hud-num">01</span><span class="hud-name">The leap</span></div>
-  <div class="hud-bar"><i></i></div>
+  <div class="hud-center">
+    <div class="hud-bar"><i></i></div>
+    <button class="hud-assist" id="autoAssistBtn" type="button" data-cursor="Auto" aria-pressed="false">Auto Assist</button>
+  </div>
   <div class="hud-read">Altitude 12 400 m</div>
 </div>
 
@@ -72,7 +78,16 @@
 
         <div class="index-name" aria-hidden="true">Nishanth</div>
 
-        <div class="film" id="film"><canvas id="filmCanvas" aria-label="A figure falls through a shaft of golden light, lands in a crowd and stands up glowing"></canvas></div>
+        <div class="opening-bg" id="openingBg">
+          <video id="introVideo" class="intro-video" playsinline preload="auto" loop poster="assets/intro/thumb_1.jpg">
+            <source src="assets/intro/intro_sequence.mp4" type="video/mp4">
+          </video>
+        </div>
+
+        <div class="film" id="film">
+          <canvas id="filmCanvas" aria-label="Scroll-driven cinematic sequence"></canvas>
+          <img id="indexCenterImg" class="index-center-img" src="assets/intro/index_center.webp" alt="">
+        </div>
         <div class="vignette" aria-hidden="true"></div>
 
         <div class="index-tiles" id="tiles">
@@ -99,7 +114,13 @@
           <h1 class="hero-name" aria-label="Nishanth"><span class="hn">N</span><span class="hn">I</span><span class="hn">S</span><span class="hn">H</span><span class="hn">A</span><span class="hn">N</span><span class="hn">T</span><span class="hn">H</span></h1>
           <div class="hero-foot">
             <button class="hero-cue" data-jump="story:.2" data-cursor="Fall"><span>Scroll to let go</span><i></i></button>
-            <button class="hero-skip" data-jump="work">Skip to the work</button>
+            <div class="hero-foot-right">
+              <button class="intro-replay-btn" id="introReplayBtn" type="button" data-cursor="Replay" aria-label="Replay intro video">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+                <span>Replay intro</span>
+              </button>
+              <button class="hero-skip" data-jump="work">Skip to the work</button>
+            </div>
           </div>
         </div>
 
@@ -209,7 +230,6 @@
   <section class="portal" id="portal" aria-label="Contact intro">
     <div class="portal-stage">
       <canvas id="portalCanvas" aria-label="A man in a suit walks out of a burning doorway in the clouds"></canvas>
-      <div class="tunnel" aria-hidden="true"><div class="tunnel-cam"></div></div>
       <div class="portal-shade" aria-hidden="true"></div>
       <p class="portal-line" data-w=".02,.2">Every fall needs a way out.</p>
       <p class="portal-line" data-w=".22,.44">Some doors only open from the inside.</p>
@@ -230,9 +250,6 @@
     <a class="contact-mail magnet" href="mailto:nishanthkr775@gmail.com" data-cursor="Write">nishanthkr775@gmail.com</a>
     <div class="contact-grid">
       <ul class="contact-social">
-        <li><a href="#" data-cursor="Open">Instagram</a></li>
-        <li><a href="#" data-cursor="Open">Behance</a></li>
-        <li><a href="#" data-cursor="Open">Dribbble</a></li>
         <li><a href="#" data-cursor="Open">LinkedIn</a></li>
       </ul>
       <p class="contact-time">Lisbon, <span id="clock">--:--</span><br>Replies within a day</p>
@@ -243,6 +260,6 @@
 </main>
 
 <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
-<script src="js/main.js"></script>
+<script src="js/main.js?v=7"></script>
 </body>
 </html>
