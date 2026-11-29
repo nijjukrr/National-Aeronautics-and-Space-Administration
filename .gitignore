@@ -1,7 +1,9 @@
 # Media is not included in this repository
 assets/
+opening intro/
 *.mp4
 *.webp
 *.wav
+*.mp3
 showcase/track.json
 __pycache__/
