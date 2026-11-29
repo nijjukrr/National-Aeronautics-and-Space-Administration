@@ -999,13 +999,13 @@
 
     if (!spot.imgReady || spot.r < 0.5) return;
 
-    // 1. Draw the professor photo centered above the entry buttons
+    // 1. Draw the professor photo covering the entire screen
     lCtx.save();
     const iw = profImg.naturalWidth, ih = profImg.naturalHeight;
-    const s = Math.min((cw * 0.72) / iw, (ch * 0.65) / ih);
+    const s = Math.max(cw / iw, ch / ih);
     const dw = iw * s, dh = ih * s;
     const dx = (cw - dw) * 0.5;
-    const dy = (ch - dh) * 0.42;
+    const dy = (ch - dh) * 0.5;
     lCtx.drawImage(profImg, dx, dy, dw, dh);
 
     // 2. Mask everything outside the soft radial spotlight
@@ -1078,6 +1078,8 @@
   if (introVideo) {
     introVideo.addEventListener('ended', () => {
       if (introReplayBtn) introReplayBtn.classList.add('is-visible');
+      // Auto assist plays automatically right after the intro video finishes!
+      startAutoAssist();
     });
     introVideo.addEventListener('play', () => {
       if (introReplayBtn) introReplayBtn.classList.remove('is-visible');
@@ -1145,6 +1147,10 @@
 
   function startAutoAssist() {
     if (!S.entered) return;
+    // If intro video is currently playing at top, pause it so auto assist can scroll down
+    if (introVideo && !introVideo.paused && window.scrollY < 40) {
+      introVideo.pause();
+    }
     const maxScroll = Math.max(0, document.documentElement.scrollHeight - S.H);
     if (maxScroll <= 0) return;
 
