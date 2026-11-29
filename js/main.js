@@ -938,13 +938,14 @@
 
   $$('.hn').forEach((el, i) => { el.style.transitionDelay = `${0.25 + i * 0.055}s`; });
 
-  // Spotlight state for the split-face reveal on the opening screen
+  // Spotlight state for the professor reveal on the opening screen
   const spot = {
     x: S.W / 2, y: S.H / 2,
     tx: S.W / 2, ty: S.H / 2,
     r: 0, tr: 0,
     imgReady: false, expanding: false,
     w: 0, h: 0, dpr: 1,
+    hasMoved: false,
   };
 
   function resizeLoaderCanvas() {
@@ -962,17 +963,18 @@
   // Preload scroll-scrubbed Spider-Man & portal frames in the background
   fall.load(8).then(() => portal.load(4));
 
-  // Preload split-face image before enabling the reveal
-  const fusionImg = new Image();
-  fusionImg.onload = () => { spot.imgReady = true; };
-  fusionImg.src = 'assets/intro/iron_man_fusion.webp';
-  if (fusionImg.complete && fusionImg.naturalWidth > 0) spot.imgReady = true;
+  // Preload professor photo before enabling the reveal
+  const profImg = new Image();
+  profImg.onload = () => { spot.imgReady = true; };
+  profImg.src = 'assets/intro/professor.webp';
+  if (profImg.complete && profImg.naturalWidth > 0) spot.imgReady = true;
 
   function moveSpotlight(x, y) {
     if (!spot.imgReady || spot.expanding || S.entered) return;
+    spot.hasMoved = true;
     spot.tx = x;
     spot.ty = y;
-    spot.tr = S.W < 760 ? 120 : 165;
+    spot.tr = S.W < 760 ? 130 : 175;
   }
   addEventListener('pointermove', (e) => moveSpotlight(e.clientX, e.clientY), { passive: true });
   addEventListener('mousemove', (e) => moveSpotlight(e.clientX, e.clientY), { passive: true });
@@ -988,7 +990,7 @@
     const ease = reduce ? 1 : (spot.expanding ? 0.08 : 0.18);
     spot.x = lerp(spot.x, spot.tx, ease);
     spot.y = lerp(spot.y, spot.ty, ease);
-    spot.r = lerp(spot.r, spot.tr, ease);
+    spot.r = lerp(spot.r, spot.hasMoved || spot.expanding ? spot.tr : 0, ease);
 
     const cw = loaderCanvas.width, ch = loaderCanvas.height;
     lCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -997,14 +999,14 @@
 
     if (!spot.imgReady || spot.r < 0.5) return;
 
-    // 1. Draw the split-face image smaller & centered above the entry buttons
+    // 1. Draw the professor photo centered above the entry buttons
     lCtx.save();
-    const iw = fusionImg.naturalWidth, ih = fusionImg.naturalHeight;
-    const s = Math.min((cw * 0.55) / iw, (ch * 0.62) / ih);
+    const iw = profImg.naturalWidth, ih = profImg.naturalHeight;
+    const s = Math.min((cw * 0.72) / iw, (ch * 0.65) / ih);
     const dw = iw * s, dh = ih * s;
     const dx = (cw - dw) * 0.5;
     const dy = (ch - dh) * 0.42;
-    lCtx.drawImage(fusionImg, dx, dy, dw, dh);
+    lCtx.drawImage(profImg, dx, dy, dw, dh);
 
     // 2. Mask everything outside the soft radial spotlight
     const sx = spot.x * spot.dpr;
@@ -1160,8 +1162,8 @@
     }
 
     const remaining = Math.max(0, maxScroll - window.scrollY);
-    // Smooth cinematic speed (~680px/s: comfortable reading & viewing pace)
-    const duration = Math.max(1, remaining / 680);
+    // 2x slower cinematic speed (~340px/s: comfortable, slow-motion viewing pace)
+    const duration = Math.max(1, remaining / 340);
 
     if (lenis) {
       lenis.scrollTo(maxScroll, {
@@ -1217,7 +1219,7 @@
       if (window.scrollY >= maxY - 4) {
         stopAutoAssist(false);
       } else {
-        const nextY = Math.min(maxY, window.scrollY + (dt / 1000) * 680);
+        const nextY = Math.min(maxY, window.scrollY + (dt / 1000) * 340);
         window.scrollTo(0, nextY);
       }
     }

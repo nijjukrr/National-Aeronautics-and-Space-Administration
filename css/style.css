@@ -175,20 +175,36 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   border: 1px solid rgba(239,231,218,.45);
   border-radius: 999px;
   font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
-  color: var(--bone); background: rgba(0,0,0,.4);
+  color: var(--bone); background: rgba(0,0,0,.5);
   white-space: nowrap;
   cursor: pointer;
+  animation: assistBlink 1.8s ease-in-out infinite;
   transition: background .25s, color .25s, border-color .25s, box-shadow .25s;
 }
 .hud-assist:hover {
-  background: rgba(239,231,218,.2);
-  border-color: var(--bone);
+  background: rgba(239,231,218,.25);
+  border-color: #ffffff;
+  color: #ffffff;
 }
 .hud-assist.is-on {
+  animation: none;
   background: #ffffff;
   color: #000000;
   border-color: #ffffff;
-  box-shadow: 0 0 14px rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 16px rgba(255, 255, 255, 0.65);
+}
+@keyframes assistBlink {
+  0%, 100% {
+    border-color: rgba(239, 231, 218, 0.4);
+    box-shadow: 0 0 0 0 rgba(255, 178, 63, 0);
+    color: var(--bone);
+  }
+  50% {
+    border-color: #ffb23f;
+    box-shadow: 0 0 14px 2px rgba(255, 178, 63, 0.6), 0 0 4px rgba(255, 255, 255, 0.4);
+    color: #ffffff;
+    background: rgba(255, 178, 63, 0.16);
+  }
 }
 .hud-read { justify-self: end; }
 .hud.is-pulse .hud-read { animation: hudPulse .6s steps(2) 3; }
@@ -339,7 +355,7 @@ html.has-cursor .cursor { display: block; }
 .film canvas { display: block; width: 100%; height: 100%; }
 .index-center-img {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; background: #000;
+  object-fit: contain; background: #000;
   opacity: 0; pointer-events: none;
   border-radius: 4px;
   will-change: opacity;
