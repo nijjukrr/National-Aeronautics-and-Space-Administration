@@ -171,16 +171,27 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .hud-bar i { position: absolute; inset: 0; background: var(--bone); transform-origin: left; transform: scaleX(0); }
 .hud-assist {
   pointer-events: auto;
-  padding: 5px 14px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 8px auto;
+  gap: 9px;
+  align-items: center;
+  min-height: 42px;
+  padding: 7px 14px 8px;
   border: 1px solid rgba(239,231,218,.45);
   border-radius: 999px;
-  font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
   color: var(--bone); background: rgba(0,0,0,.5);
   white-space: nowrap;
   cursor: pointer;
   animation: assistBlink 1.8s ease-in-out infinite;
   transition: background .25s, color .25s, border-color .25s, box-shadow .25s;
 }
+.hud-assist-copy { display: grid; gap: 1px; text-align: left; }
+.hud-assist-copy strong { font-size: 9px; line-height: 1.1; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.hud-assist-copy small { font-family: var(--serif); font-size: 9px; line-height: 1.1; font-style: italic; letter-spacing: 0; text-transform: none; opacity: .72; }
+.hud-assist-icon { width: 7px; height: 7px; border: 1px solid currentColor; border-radius: 50%; box-shadow: inset 0 0 0 2px transparent; }
+.hud-assist-progress { position: absolute; left: 14px; right: 14px; bottom: 4px; height: 1px; overflow: hidden; background: rgba(239,231,218,.18); }
+.hud-assist-progress i { display: block; width: 100%; height: 100%; background: currentColor; transform: scaleX(0); transform-origin: left; }
 .hud-assist:hover {
   background: rgba(239,231,218,.25);
   border-color: #ffffff;
@@ -193,6 +204,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   border-color: #ffffff;
   box-shadow: 0 0 16px rgba(255, 255, 255, 0.65);
 }
+.hud-assist[data-state="starting"] .hud-assist-icon,
+.hud-assist[data-state="playing"] .hud-assist-icon { background: currentColor; animation: assistPulse 1.25s ease-in-out infinite; }
+.hud-assist[data-state="paused"] { border-color: #ffb23f; color: #fff; }
+.hud-assist[data-state="paused"] .hud-assist-icon { border-radius: 1px; }
+.hud-assist[data-state="completed"] .hud-assist-icon { background: currentColor; box-shadow: inset 0 0 0 2px #000; }
+.hud-assist[aria-disabled="true"] { opacity: .65; cursor: default; animation: none; }
+@keyframes assistPulse { 50% { opacity: .35; transform: scale(.72); } }
 @keyframes assistBlink {
   0%, 100% {
     border-color: rgba(239, 231, 218, 0.4);
@@ -584,7 +602,12 @@ html.has-cursor .cursor { display: block; }
   .nav-mark { display: none; }
   .nav-right { gap: 18px; }
   .hud { grid-template-columns: 1fr 1fr; }
+  .hud-center { justify-content: flex-end; min-width: 0; }
   .hud-bar { display: none; }
+  .hud-assist { min-height: 38px; padding: 6px 11px 7px; }
+  .hud-assist-copy small { display: none; }
+  .hud-assist-progress { left: 11px; right: 11px; bottom: 4px; }
+  .hud-read { grid-column: 2; font-size: 9px; }
   .menu { grid-template-columns: 1fr; }
   .menu-preview { display: none; }
   .screen { inset: 9vh 3vw 7vh; }

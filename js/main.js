@@ -39,61 +39,92 @@
   scrollTo(0, 0);
 
   // ---------- frame sequences ----------
-  const FALL_N = 465;   // 15.5 s at 30 fps
+  const FALL_N = 465;   // original media count; files remain untouched
+  const FALL_ACTIVE_N = 425; // the authored timeline ends at frame 424
   const PORTAL_N = 239; // 10 s at 24 fps
 
   class Seq {
-    constructor(dir, count) {
+    constructor(dir, count, options = {}) {
       this.count = count;
       this.urls = Array.from({ length: count }, (_, i) => `${dir}/${String(i).padStart(3, '0')}.webp`);
-      this.imgs = new Array(count);
-      this.ok = new Uint8Array(count);
-      this.loaded = 0;
-      // Coarse-to-fine order, so scrubbing works before every frame has arrived
-      const seen = new Uint8Array(count);
-      this.order = [];
-      const push = (i) => { if (!seen[i]) { seen[i] = 1; this.order.push(i); } };
-      push(0);
-      for (const s of [32, 16, 8]) for (let i = 0; i < count; i += s) push(i);
-      push(count - 1);
-      this.gate = this.order.length;
-      for (const s of [4, 2, 1]) for (let i = 0; i < count; i += s) push(i);
+      this.cache = new Map();
+      this.queued = new Set();
+      this.inflight = new Set();
+      this.queue = [];
+      this.maxCache = options.maxCache || 32;
+      this.radius = options.radius || 8;
+      this.concurrency = options.concurrency || 4;
+      this.center = 0;
+      this.enabled = options.enabled !== false;
     }
-    load(conc, onTick) {
-      let next = 0;
-      let gateDone = false;
-      let resolveGate;
-      const gateP = new Promise((r) => { resolveGate = r; });
-      const pump = () => {
-        if (next >= this.order.length) return;
-        const i = this.order[next++];
+    enqueue(indices) {
+      if (!this.enabled) return;
+      for (const raw of indices) {
+        const i = clamp(Math.round(raw), 0, this.count - 1);
+        if (this.cache.has(i) || this.queued.has(i) || this.inflight.has(i)) continue;
+        this.queued.add(i);
+        this.queue.push(i);
+      }
+      this.pump();
+    }
+    pump() {
+      while (this.inflight.size < this.concurrency && this.queue.length) {
+        const i = this.queue.shift();
+        this.queued.delete(i);
+        this.inflight.add(i);
         const img = new Image();
         img.decoding = 'async';
         const fin = (ok) => {
-          if (ok) { this.imgs[i] = img; this.ok[i] = 1; }
-          this.loaded++;
-          if (onTick) onTick(Math.min(1, this.loaded / this.gate));
-          if (!gateDone && this.loaded >= this.gate) { gateDone = true; resolveGate(); }
-          pump();
+          this.inflight.delete(i);
+          if (ok) {
+            this.cache.delete(i);
+            this.cache.set(i, img);
+            this.evict();
+          }
+          this.pump();
         };
-        // decode ahead of drawing, but never let a stalled decode (background tabs) block the queue
         img.onload = () => { if (img.decode) img.decode().catch(() => {}); fin(true); };
         img.onerror = () => fin(false);
         img.src = this.urls[i];
-      };
-      for (let k = 0; k < conc; k++) pump();
-      return gateP;
+      }
     }
-    has(i) { return this.ok[i] === 1; }
+    prime() {
+      this.enabled = true;
+      this.request(0, Math.min(5, this.radius));
+    }
+    request(center, radius = this.radius) {
+      this.center = clamp(Math.round(center), 0, this.count - 1);
+      const retained = [];
+      for (const i of this.queue) {
+        if (Math.abs(i - this.center) <= radius * 2) retained.push(i);
+        else this.queued.delete(i);
+      }
+      this.queue = retained;
+      const order = [this.center];
+      for (let d = 1; d <= radius; d++) order.push(this.center + d, this.center - d);
+      this.enqueue(order);
+    }
+    evict() {
+      if (this.cache.size <= this.maxCache) return;
+      const candidates = [...this.cache.keys()].sort((a, b) => Math.abs(b - this.center) - Math.abs(a - this.center));
+      while (this.cache.size > this.maxCache && candidates.length) {
+        const i = candidates.shift();
+        const img = this.cache.get(i);
+        if (img) { img.onload = null; img.onerror = null; img.removeAttribute('src'); }
+        this.cache.delete(i);
+      }
+    }
     get(i) {
       i = clamp(Math.round(i), 0, this.count - 1);
-      if (this.ok[i]) return this.imgs[i];
-      for (let d = 1; d < this.count; d++) {
-        if (i - d >= 0 && this.ok[i - d]) return this.imgs[i - d];
-        if (i + d < this.count && this.ok[i + d]) return this.imgs[i + d];
+      this.request(i);
+      if (this.cache.has(i)) return this.cache.get(i);
+      for (let d = 1; d <= this.radius * 2; d++) {
+        if (this.cache.has(i - d)) return this.cache.get(i - d);
+        if (this.cache.has(i + d)) return this.cache.get(i + d);
       }
       return null;
     }
+    stats() { return { cached: this.cache.size, queued: this.queue.length, inflight: this.inflight.size, maxCache: this.maxCache }; }
   }
 
   function drawCover(ctx, img, w, h, ax, ay) {
@@ -118,14 +149,23 @@
     }
     render(f) {
       const { seq, ctx, c } = this;
-      const i0 = Math.round(f);
+      const i0 = Math.floor(f);
+      const i1 = Math.min(seq.count - 1, i0 + 1);
       const a = seq.get(i0);
       if (!a) return null;
-      const key = a.src;
+      const b = seq.get(i1);
+      const mix = b && b !== a ? clamp(f - i0) : 0;
+      const blendStep = Math.round(mix * 16) / 16;
+      const key = `${a.src}|${b ? b.src : ''}|${blendStep}`;
       if (key === this.key) return a;
       this.key = key;
       ctx.globalAlpha = 1;
       drawCover(ctx, a, c.width, c.height, this.ax, this.ay);
+      if (b && blendStep > 0) {
+        ctx.globalAlpha = blendStep;
+        drawCover(ctx, b, c.width, c.height, this.ax, this.ay);
+        ctx.globalAlpha = 1;
+      }
       return a;
     }
   }
@@ -153,8 +193,9 @@
     }
   }
 
-  const fall = new Seq('assets/fall', FALL_N);
-  const portal = new Seq('assets/portal', PORTAL_N);
+  const compact = S.W < 760;
+  const fall = new Seq('assets/fall', FALL_ACTIVE_N, { maxCache: compact ? 22 : 34, radius: compact ? 6 : 10, concurrency: compact ? 3 : 5 });
+  const portal = new Seq('assets/portal', PORTAL_N, { maxCache: compact ? 18 : 28, radius: compact ? 5 : 8, concurrency: compact ? 2 : 4, enabled: false });
   const filmFall = new Film($('#filmCanvas'), fall, 0.5, 0.5, 1.35);
   const filmPortal = new Film($('#portalCanvas'), portal, 0.5, 0.45, 1.35);
   const ambient = new Ambient($('#ambient'));
@@ -168,7 +209,7 @@
       const [p1, v1] = FRAME_KEYS[i];
       if (p <= p1) { const [p0, v0] = FRAME_KEYS[i - 1]; return lerp(v0, v1, (p - p0) / (p1 - p0)); }
     }
-    return FALL_N - 1;
+    return FALL_ACTIVE_N - 1;
   };
 
   // ---------- 3D type world ----------
@@ -633,7 +674,9 @@
     if (S.y + S.H < L.top || S.y > L.top + L.h) { S.portalOpen = 0; return; }
     const w = clamp((S.y - L.top) / (L.h - S.H));
     const targetPortalF = norm(w, 0.02, 0.76) * (PORTAL_N - 1);
-    S.smoothPortalF = S.smoothPortalF === undefined ? targetPortalF : lerp(S.smoothPortalF, targetPortalF, reduce ? 1 : 0.12);
+    S.smoothPortalF = (S.smoothPortalF === undefined || lenis || reduce)
+      ? targetPortalF
+      : lerp(S.smoothPortalF, targetPortalF, 0.28);
     filmPortal.render(S.smoothPortalF);
 
     const push = sstep(0.76, 1, w);
@@ -742,7 +785,7 @@
 
   // ---------- sound: synthesised, so it can follow your scroll ----------
   const Sound = {
-    ctx: null, on: false,
+    ctx: null, on: false, cinematicPaused: false,
     spiderAudio: null, portalAudio: null,
     init() {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -779,14 +822,22 @@
       // Spider-Man native video audio element
       if (!this.spiderAudio) {
         this.spiderAudio = new Audio('assets/fall/spiderman_audio.mp3');
+        this.spiderAudio.dataset.cinematicTrack = 'spider';
+        this.spiderAudio.hidden = true;
+        this.spiderAudio.preload = 'metadata';
         this.spiderAudio.loop = true;
         this.spiderAudio.volume = 0;
+        document.body.appendChild(this.spiderAudio);
       }
       // Orange portal reveal native audio element
       if (!this.portalAudio) {
         this.portalAudio = new Audio('assets/portal/portal_audio.mp3');
+        this.portalAudio.dataset.cinematicTrack = 'portal';
+        this.portalAudio.hidden = true;
+        this.portalAudio.preload = 'metadata';
         this.portalAudio.loop = true;
         this.portalAudio.volume = 0;
+        document.body.appendChild(this.portalAudio);
       }
       return true;
     },
@@ -806,8 +857,23 @@
       $('span', btn).textContent = on ? 'Sound on' : 'Sound off';
       html.classList.toggle('sound-on', on);
     },
+    pauseCinematic() {
+      this.cinematicPaused = true;
+      if (this.spiderAudio) this.spiderAudio.pause();
+      if (this.portalAudio) this.portalAudio.pause();
+      if (this.ctx) {
+        const t = this.ctx.currentTime;
+        if (this.windG) this.windG.gain.setTargetAtTime(0, t, 0.025);
+        if (this.droneG) this.droneG.gain.setTargetAtTime(0, t, 0.025);
+      }
+    },
+    resumeCinematic() {
+      this.cinematicPaused = false;
+      // Native tracks resume lazily in update(), preserving currentTime.
+    },
     update() {
       if (!this.on) return;
+      if (this.cinematicPaused) return;
       const t = this.ctx.currentTime;
       const v = Math.min(Math.abs(S.vel), 80) / 80;
       const st = layout.story;
@@ -898,11 +964,11 @@
   // ---------- smooth scroll ----------
   const lenis = typeof window.Lenis === 'function'
     ? new window.Lenis({
-      duration: 1.8,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      duration: 1.35,
+      easing: (t) => 1 - Math.pow(1 - t, 4),
       smoothWheel: !reduce,
-      wheelMultiplier: 0.65,
-      touchMultiplier: 1.4,
+      wheelMultiplier: 0.72,
+      touchMultiplier: 1.1,
     })
     : null;
   if (lenis) lenis.stop();
@@ -914,6 +980,7 @@
   const menuBtn = $('#menuBtn');
   const menuImg = $('.menu-preview img');
   function setMenu(open) {
+    if (open && typeof pauseAutoAssist === 'function') pauseAutoAssist('navigation');
     html.classList.toggle('menu-open', open);
     menuBtn.setAttribute('aria-expanded', String(open));
     menu.setAttribute('aria-hidden', String(!open));
@@ -1006,8 +1073,8 @@
   resizeLoaderCanvas();
   addEventListener('resize', resizeLoaderCanvas);
 
-  // Preload scroll-scrubbed Spider-Man & portal frames in the background
-  fall.load(8).then(() => portal.load(4));
+  // Prime only the opening window. The portal is deferred until it approaches view.
+  fall.prime();
 
   // Preload opening portrait before enabling the reveal
   const profImg = new Image();
@@ -1124,8 +1191,6 @@
   if (introVideo) {
     introVideo.addEventListener('ended', () => {
       if (introReplayBtn) introReplayBtn.classList.add('is-visible');
-      // Auto assist plays automatically right after the intro video finishes!
-      startAutoAssist();
     });
     introVideo.addEventListener('play', () => {
       if (introReplayBtn) introReplayBtn.classList.remove('is-visible');
@@ -1173,67 +1238,103 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
   addEventListener('load', measure);
 
-  // ---------- Auto Assist smooth cinematic glide ----------
+  // ---------- Auto Experience: normalized, elapsed-time-driven state machine ----------
   const autoAssistBtn = $('#autoAssistBtn');
-  S.autoAssist = false;
+  const autoAssistStatus = $('#autoAssistStatus');
+  const autoAssistProgress = $('.hud-assist-progress i', autoAssistBtn);
+  const autoAssistTitle = $('.hud-assist-copy strong', autoAssistBtn);
+  const autoAssistHint = $('.hud-assist-copy small', autoAssistBtn);
+  const AUTO = Object.freeze({ IDLE: 'idle', STARTING: 'starting', PLAYING: 'playing', PAUSED: 'paused', COMPLETED: 'completed' });
+  const AUTO_DURATION_MS = 60000;
+  const AUTO_RAMP = 0.08;
+  const auto = { state: AUTO.IDLE, progress: 0, from: 0, startedAt: 0, duration: AUTO_DURATION_MS, pauseReason: '' };
 
-  function stopAutoAssist(cancelLenis = true) {
-    if (!S.autoAssist) return;
-    S.autoAssist = false;
-    if (autoAssistBtn) {
-      autoAssistBtn.classList.remove('is-on');
-      autoAssistBtn.setAttribute('aria-pressed', 'false');
-      autoAssistBtn.textContent = 'Auto Assist';
+  function maxScroll() { return Math.max(0, document.documentElement.scrollHeight - S.H); }
+  function currentProgress() { const max = maxScroll(); return max > 0 ? clamp(window.scrollY / max) : 0; }
+  function cinematicEase(t) {
+    // Trapezoidal velocity: gentle acceleration/deceleration with a calm, nearly linear middle.
+    const r = AUTO_RAMP;
+    const speed = 1 / (1 - r);
+    if (t < r) return 0.5 * speed * t * t / r;
+    if (t > 1 - r) {
+      const u = 1 - t;
+      return 1 - 0.5 * speed * u * u / r;
     }
-    if (cancelLenis && lenis) {
-      lenis.stop();
-      lenis.start();
+    return speed * (t - r / 2);
+  }
+  function autoCopy(state) {
+    if (reduce) return ['Manual experience', 'Reduced motion is on'];
+    if (state === AUTO.STARTING) return ['Preparing', 'Checking the story'];
+    if (state === AUTO.PLAYING) return ['Stop experience', `${Math.round(auto.progress * 100)}% complete`];
+    if (state === AUTO.PAUSED) return ['Resume experience', auto.pauseReason === 'hidden' ? 'Paused while away' : 'Continue from here'];
+    if (state === AUTO.COMPLETED) return ['Replay experience', 'The story is complete'];
+    return ['Auto Experience', 'Let the story unfold'];
+  }
+  function setAutoState(state, reason = '') {
+    auto.state = state;
+    auto.pauseReason = reason;
+    const active = state === AUTO.STARTING || state === AUTO.PLAYING;
+    const [title, hint] = autoCopy(state);
+    if (autoAssistBtn) {
+      autoAssistBtn.dataset.state = state;
+      autoAssistBtn.classList.toggle('is-on', active);
+      autoAssistBtn.setAttribute('aria-pressed', String(active));
+      if (autoAssistTitle) autoAssistTitle.textContent = title;
+      if (autoAssistHint) autoAssistHint.textContent = hint;
+    }
+    if (autoAssistStatus) autoAssistStatus.textContent = `${title}. ${hint}.`;
+  }
+  function renderAutoProgress(force = false) {
+    const p = auto.state === AUTO.IDLE ? currentProgress() : auto.progress;
+    const key = Math.round(p * 1000);
+    if (force || key !== auto.progressKey) {
+      auto.progressKey = key;
+      if (autoAssistProgress) autoAssistProgress.style.transform = `scaleX(${key / 1000})`;
+      if (auto.state === AUTO.PLAYING && autoAssistHint) autoAssistHint.textContent = `${Math.round(p * 100)}% complete`;
     }
   }
-
-  function startAutoAssist() {
-    if (!S.entered) return;
-    // If intro video is currently playing at top, pause it so auto assist can scroll down
-    if (introVideo && !introVideo.paused && window.scrollY < 40) {
-      introVideo.pause();
-    }
-    const maxScroll = Math.max(0, document.documentElement.scrollHeight - S.H);
-    if (maxScroll <= 0) return;
-
-    // If already at or near the bottom, rewind to top first
-    if (window.scrollY >= maxScroll - 40) {
-      if (lenis) lenis.scrollTo(0, { immediate: true });
+  function beginAutoAssist() {
+    if (!S.entered || reduce) return;
+    const max = maxScroll();
+    if (max <= 0) return;
+    if (auto.state === AUTO.COMPLETED || currentProgress() > 0.995) {
+      if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
       else window.scrollTo(0, 0);
     }
-
-    S.autoAssist = true;
-    if (autoAssistBtn) {
-      autoAssistBtn.classList.add('is-on');
-      autoAssistBtn.setAttribute('aria-pressed', 'true');
-      autoAssistBtn.textContent = 'Pause Auto';
-    }
-
-    const remaining = Math.max(0, maxScroll - window.scrollY);
-    // 2x slower cinematic speed (~340px/s: comfortable, slow-motion viewing pace)
-    const duration = Math.max(1, remaining / 340);
-
-    if (lenis) {
-      lenis.scrollTo(maxScroll, {
-        duration: duration,
-        easing: (t) => t, // constant linear velocity: zero jitter, perfectly smooth!
-        lock: false,
-        force: true,
-        onComplete: () => stopAutoAssist(false)
-      });
-    }
+    if (introVideo && !introVideo.paused && window.scrollY < 40) introVideo.pause();
+    Sound.pauseCinematic();
+    auto.progress = currentProgress();
+    auto.from = auto.progress;
+    auto.duration = Math.max(600, AUTO_DURATION_MS * (1 - auto.from));
+    auto.startedAt = performance.now() + 420;
+    setAutoState(AUTO.STARTING);
+    renderAutoProgress(true);
   }
-
+  function playAutoAssist(now) {
+    auto.from = currentProgress();
+    auto.progress = auto.from;
+    auto.duration = Math.max(600, AUTO_DURATION_MS * (1 - auto.from));
+    auto.startedAt = now;
+    Sound.resumeCinematic();
+    setAutoState(AUTO.PLAYING);
+  }
+  function pauseAutoAssist(reason = 'user') {
+    if (auto.state !== AUTO.PLAYING && auto.state !== AUTO.STARTING) return;
+    auto.progress = currentProgress();
+    Sound.pauseCinematic();
+    setAutoState(AUTO.PAUSED, reason);
+    renderAutoProgress(true);
+  }
+  function completeAutoAssist() {
+    auto.progress = 1;
+    Sound.pauseCinematic();
+    setAutoState(AUTO.COMPLETED);
+    renderAutoProgress(true);
+  }
   function toggleAutoAssist() {
-    if (S.autoAssist) {
-      stopAutoAssist(true);
-    } else {
-      startAutoAssist();
-    }
+    if (reduce) return;
+    if (auto.state === AUTO.PLAYING || auto.state === AUTO.STARTING) pauseAutoAssist('control');
+    else beginAutoAssist();
   }
 
   if (autoAssistBtn) {
@@ -1244,9 +1345,9 @@
     });
   }
 
-  // Instantly pause Auto Assist when user touches or scrolls manually
+  // Manual input takes ownership immediately and preserves the current position.
   const onUserInterruptedScroll = () => {
-    if (S.autoAssist) stopAutoAssist(true);
+    if (auto.state === AUTO.PLAYING || auto.state === AUTO.STARTING) pauseAutoAssist('manual');
   };
   window.addEventListener('wheel', onUserInterruptedScroll, { passive: true });
   window.addEventListener('touchstart', onUserInterruptedScroll, { passive: true });
@@ -1255,6 +1356,21 @@
       onUserInterruptedScroll();
     }
   }, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseAutoAssist('hidden');
+  });
+  if (reduce && autoAssistBtn) {
+    autoAssistBtn.setAttribute('aria-disabled', 'true');
+    setAutoState(AUTO.IDLE);
+  }
+
+  window.freefall.auto = {
+    start: beginAutoAssist,
+    pause: () => pauseAutoAssist('console'),
+    state: () => ({ state: auto.state, progress: auto.progress }),
+    cache: () => ({ fall: fall.stats(), portal: portal.stats() }),
+    duration: AUTO_DURATION_MS,
+  };
 
   let last = performance.now();
   function loop(now) {
@@ -1265,15 +1381,15 @@
     const dt = Math.min(64, now - last);
     last = now;
 
-    // Fallback if Lenis is unavailable
-    if (S.autoAssist && S.entered && !lenis && !html.classList.contains('menu-open')) {
-      const maxY = Math.max(0, document.documentElement.scrollHeight - S.H);
-      if (window.scrollY >= maxY - 4) {
-        stopAutoAssist(false);
-      } else {
-        const nextY = Math.min(maxY, window.scrollY + (dt / 1000) * 340);
-        window.scrollTo(0, nextY);
-      }
+    if (auto.state === AUTO.STARTING && now >= auto.startedAt) playAutoAssist(now);
+    if (auto.state === AUTO.PLAYING && !html.classList.contains('menu-open')) {
+      const elapsed = clamp((now - auto.startedAt) / auto.duration);
+      auto.progress = lerp(auto.from, 1, cinematicEase(elapsed));
+      const targetY = auto.progress * maxScroll();
+      if (lenis) lenis.scrollTo(targetY, { immediate: true, force: true });
+      else window.scrollTo(0, targetY);
+      renderAutoProgress();
+      if (elapsed >= 1) completeAutoAssist();
     }
 
     if (lenis) lenis.raf(now);
@@ -1285,6 +1401,12 @@
     S.smx = lerp(S.smx, S.mx, 0.06);
     S.smy = lerp(S.smy, S.my, 0.06);
 
+    // Defer the portal sequence until nearby, or until Auto Experience forecasts it.
+    if (!S.portalPrimed && layout.portal && (S.y + S.H * 4 >= layout.portal.top || auto.progress > 0.72)) {
+      S.portalPrimed = true;
+      portal.prime();
+    }
+
     updateSpotlight();
     updateStory();
     updateWork();
@@ -1295,6 +1417,7 @@
     updateHud();
     updateCursor();
     Sound.update();
+    if (auto.state === AUTO.IDLE) renderAutoProgress();
   }
   requestAnimationFrame(loop);
 })();

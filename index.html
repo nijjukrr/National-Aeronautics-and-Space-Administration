@@ -58,7 +58,12 @@
   <div class="hud-chapter"><span class="hud-num">01</span><span class="hud-name">The leap</span></div>
   <div class="hud-center">
     <div class="hud-bar"><i></i></div>
-    <button class="hud-assist" id="autoAssistBtn" type="button" data-cursor="Auto" aria-pressed="false">Auto Assist</button>
+    <button class="hud-assist" id="autoAssistBtn" type="button" data-cursor="Auto" aria-pressed="false" data-state="idle">
+      <span class="hud-assist-icon" aria-hidden="true"></span>
+      <span class="hud-assist-copy"><strong>Auto Experience</strong><small>Let the story unfold</small></span>
+      <span class="hud-assist-progress" aria-hidden="true"><i></i></span>
+    </button>
+    <span class="sr-only" id="autoAssistStatus" aria-live="polite">Auto Experience idle</span>
   </div>
   <div class="hud-read">Altitude 12 400 m</div>
 </div>
