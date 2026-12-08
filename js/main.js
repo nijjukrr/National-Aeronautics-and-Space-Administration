@@ -111,7 +111,7 @@
     }
     prime() {
       this.enabled = true;
-      this.request(0, Math.min(12, this.ahead));
+      this.request(0, Math.min(36, this.ahead));
     }
     request(center, ahead = this.ahead) {
       const nextCenter = clamp(Math.round(center), 0, this.count - 1);
@@ -231,8 +231,8 @@
   }
 
   const compact = S.W < 760;
-  const fall = new Seq('assets/fall', FALL_ACTIVE_N, { maxCache: compact ? 48 : 96, ahead: compact ? 18 : 34, behind: compact ? 6 : 12, concurrency: compact ? 4 : 6 });
-  const portal = new Seq('assets/portal', PORTAL_N, { maxCache: compact ? 36 : 72, ahead: compact ? 14 : 26, behind: compact ? 5 : 10, concurrency: compact ? 3 : 5, enabled: false });
+  const fall = new Seq('assets/fall', FALL_ACTIVE_N, { maxCache: compact ? 56 : 110, ahead: compact ? 20 : 40, behind: compact ? 8 : 14, concurrency: compact ? 4 : 6 });
+  const portal = new Seq('assets/portal', PORTAL_N, { maxCache: compact ? 80 : 180, ahead: compact ? 28 : 64, behind: compact ? 8 : 16, concurrency: compact ? 4 : 6, enabled: false });
   const filmFall = new Film($('#filmCanvas'), fall, 0.5, 0.5, 1.35);
   const filmPortal = new Film($('#portalCanvas'), portal, 0.5, 0.45, 1.35);
   const ambient = new Ambient($('#ambient'));
@@ -719,7 +719,7 @@
     const L = layout.portal;
     if (S.y + S.H < L.top || S.y > L.top + L.h) { S.portalOpen = 0; return; }
     const w = clamp((S.y - L.top) / (L.h - S.H));
-    const targetPortalF = norm(w, 0.02, 0.76) * (PORTAL_N - 1);
+    const targetPortalF = norm(w, 0.0, 0.84) * (PORTAL_N - 1);
     if (S.smoothPortalF === undefined || reduce || Math.abs(targetPortalF - S.smoothPortalF) > 30) {
       S.smoothPortalF = targetPortalF;
     } else {
@@ -1013,11 +1013,11 @@
   // ---------- smooth scroll ----------
   const lenis = typeof window.Lenis === 'function'
     ? new window.Lenis({
-      duration: 1.35,
+      duration: 1.65,
       easing: (t) => 1 - Math.pow(1 - t, 4),
       smoothWheel: !reduce,
-      wheelMultiplier: 0.72,
-      touchMultiplier: 1.1,
+      wheelMultiplier: 0.48,
+      touchMultiplier: 0.8,
     })
     : null;
   if (lenis) lenis.stop();
@@ -1056,6 +1056,10 @@
   }
   function jump(key) {
     if (!S.entered) return;
+    if (!S.portalPrimed && (key === 'portal' || key === 'services' || key === 'contact' || key === 'about')) {
+      S.portalPrimed = true;
+      portal.prime();
+    }
     const y = targetY(key);
     const dist = Math.abs(y - scrollY);
     if (lenis) lenis.scrollTo(y, { duration: clamp((dist / S.H) * 0.22, 1.2, 5), easing: easeInOut, force: true });
@@ -1294,7 +1298,7 @@
   const autoAssistTitle = $('.hud-assist-copy strong', autoAssistBtn);
   const autoAssistHint = $('.hud-assist-copy small', autoAssistBtn);
   const AUTO = Object.freeze({ IDLE: 'idle', STARTING: 'starting', PLAYING: 'playing', PAUSED: 'paused', COMPLETED: 'completed' });
-  const AUTO_DURATION_MS = 60000;
+  const AUTO_DURATION_MS = 120000;
   const AUTO_RAMP = 0.08;
   const auto = { state: AUTO.IDLE, progress: 0, from: 0, startedAt: 0, duration: AUTO_DURATION_MS, pauseReason: '' };
 
@@ -1465,8 +1469,9 @@
     S.smx = lerp(S.smx, S.mx, 0.06);
     S.smy = lerp(S.smy, S.my, 0.06);
 
-    // Defer the portal sequence until nearby, or until Auto Experience forecasts it.
-    if (!S.portalPrimed && layout.portal && (S.y + S.H * 4 >= layout.portal.top || auto.progress > 0.72)) {
+    // Prime the portal sequence early (as soon as we enter Work or pass 40% auto progress)
+    // so dozens of frames are already decoded before the user reaches the portal.
+    if (!S.portalPrimed && layout.work && (S.y >= layout.work.top - S.H || auto.progress > 0.40)) {
       S.portalPrimed = true;
       portal.prime();
     }
