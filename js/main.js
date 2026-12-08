@@ -51,19 +51,34 @@
       this.queued = new Set();
       this.inflight = new Set();
       this.queue = [];
-      this.maxCache = options.maxCache || 32;
-      this.radius = options.radius || 8;
-      this.concurrency = options.concurrency || 4;
+      this.maxCache = options.maxCache || 72;
+      this.ahead = options.ahead || options.radius || 24;
+      this.behind = options.behind || 8;
+      this.concurrency = options.concurrency || 6;
       this.center = 0;
+      this.dir = 1;
       this.enabled = options.enabled !== false;
     }
     enqueue(indices) {
       if (!this.enabled) return;
+      let added = false;
       for (const raw of indices) {
         const i = clamp(Math.round(raw), 0, this.count - 1);
         if (this.cache.has(i) || this.queued.has(i) || this.inflight.has(i)) continue;
         this.queued.add(i);
         this.queue.push(i);
+        added = true;
+      }
+      if (added && this.queue.length > 1) {
+        const c = this.center;
+        const d = this.dir;
+        this.queue.sort((a, b) => {
+          const da = (a - c) * d;
+          const db = (b - c) * d;
+          const pa = da >= 0 ? da : Math.abs(da) + this.ahead + 1;
+          const pb = db >= 0 ? db : Math.abs(db) + this.ahead + 1;
+          return pa - pb;
+        });
       }
       this.pump();
     }
@@ -83,30 +98,42 @@
           }
           this.pump();
         };
-        img.onload = () => { if (img.decode) img.decode().catch(() => {}); fin(true); };
+        img.onload = () => {
+          if (img.decode) {
+            img.decode().then(() => fin(true), () => fin(true));
+          } else {
+            fin(true);
+          }
+        };
         img.onerror = () => fin(false);
         img.src = this.urls[i];
       }
     }
     prime() {
       this.enabled = true;
-      this.request(0, Math.min(5, this.radius));
+      this.request(0, Math.min(12, this.ahead));
     }
-    request(center, radius = this.radius) {
-      this.center = clamp(Math.round(center), 0, this.count - 1);
+    request(center, ahead = this.ahead) {
+      const nextCenter = clamp(Math.round(center), 0, this.count - 1);
+      if (nextCenter !== this.center) this.dir = nextCenter > this.center ? 1 : -1;
+      this.center = nextCenter;
+      const minKeep = this.dir > 0 ? this.center - this.behind - 4 : this.center - ahead - 4;
+      const maxKeep = this.dir > 0 ? this.center + ahead + 4 : this.center + this.behind + 4;
       const retained = [];
       for (const i of this.queue) {
-        if (Math.abs(i - this.center) <= radius * 2) retained.push(i);
+        if (i >= minKeep && i <= maxKeep) retained.push(i);
         else this.queued.delete(i);
       }
       this.queue = retained;
       const order = [this.center];
-      for (let d = 1; d <= radius; d++) order.push(this.center + d, this.center - d);
+      for (let d = 1; d <= ahead; d++) order.push(this.center + this.dir * d);
+      for (let d = 1; d <= this.behind; d++) order.push(this.center - this.dir * d);
       this.enqueue(order);
     }
     evict() {
       if (this.cache.size <= this.maxCache) return;
-      const candidates = [...this.cache.keys()].sort((a, b) => Math.abs(b - this.center) - Math.abs(a - this.center));
+      const anchor = this.center + this.dir * Math.floor(this.ahead * 0.35);
+      const candidates = [...this.cache.keys()].sort((a, b) => Math.abs(b - anchor) - Math.abs(a - anchor));
       while (this.cache.size > this.maxCache && candidates.length) {
         const i = candidates.shift();
         const img = this.cache.get(i);
@@ -114,13 +141,24 @@
         this.cache.delete(i);
       }
     }
+    getExact(i) {
+      i = clamp(Math.round(i), 0, this.count - 1);
+      this.request(i);
+      return this.cache.get(i) || null;
+    }
     get(i) {
       i = clamp(Math.round(i), 0, this.count - 1);
       this.request(i);
       if (this.cache.has(i)) return this.cache.get(i);
-      for (let d = 1; d <= this.radius * 2; d++) {
-        if (this.cache.has(i - d)) return this.cache.get(i - d);
-        if (this.cache.has(i + d)) return this.cache.get(i + d);
+      const span = Math.max(this.ahead, this.behind) * 2;
+      // Prefer the most recent trailing frame so playback holds smoothly rather than jumping ahead and snapping back.
+      for (let d = 1; d <= span; d++) {
+        const prev = i - this.dir * d;
+        if (this.cache.has(prev)) return this.cache.get(prev);
+      }
+      for (let d = 1; d <= span; d++) {
+        const next = i + this.dir * d;
+        if (this.cache.has(next)) return this.cache.get(next);
       }
       return null;
     }
@@ -151,9 +189,10 @@
       const { seq, ctx, c } = this;
       const i0 = Math.floor(f);
       const i1 = Math.min(seq.count - 1, i0 + 1);
-      const a = seq.get(i0);
+      const exactA = seq.getExact(i0);
+      const a = exactA || seq.get(i0);
       if (!a) return null;
-      const b = seq.get(i1);
+      const b = exactA ? seq.getExact(i1) : null;
       const mix = b && b !== a ? clamp(f - i0) : 0;
       const blendStep = Math.round(mix * 16) / 16;
       const key = `${a.src}|${b ? b.src : ''}|${blendStep}`;
@@ -178,10 +217,9 @@
       if (!img || img === this.img) return;
       this.img = img;
       const { ctx, c } = this;
-      ctx.filter = 'blur(3px)';
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, c.width, c.height);
-      // scale the frame up so its golden core spreads to the screen edges
+      // scale the frame up so its golden core spreads to the screen edges (CSS handles blur on GPU)
       const s = 1.6;
       ctx.save();
       ctx.translate(c.width / 2, c.height / 2);
@@ -189,13 +227,12 @@
       ctx.translate(-c.width / 2, -c.height / 2);
       drawCover(ctx, img, c.width, c.height, 0.5, 0.5);
       ctx.restore();
-      ctx.filter = 'none';
     }
   }
 
   const compact = S.W < 760;
-  const fall = new Seq('assets/fall', FALL_ACTIVE_N, { maxCache: compact ? 22 : 34, radius: compact ? 6 : 10, concurrency: compact ? 3 : 5 });
-  const portal = new Seq('assets/portal', PORTAL_N, { maxCache: compact ? 18 : 28, radius: compact ? 5 : 8, concurrency: compact ? 2 : 4, enabled: false });
+  const fall = new Seq('assets/fall', FALL_ACTIVE_N, { maxCache: compact ? 48 : 96, ahead: compact ? 18 : 34, behind: compact ? 6 : 12, concurrency: compact ? 4 : 6 });
+  const portal = new Seq('assets/portal', PORTAL_N, { maxCache: compact ? 36 : 72, ahead: compact ? 14 : 26, behind: compact ? 5 : 10, concurrency: compact ? 3 : 5, enabled: false });
   const filmFall = new Film($('#filmCanvas'), fall, 0.5, 0.5, 1.35);
   const filmPortal = new Film($('#portalCanvas'), portal, 0.5, 0.45, 1.35);
   const ambient = new Ambient($('#ambient'));
@@ -457,11 +494,12 @@
   }
 
   // ---------- story update ----------
-  function updateStory() {
+  function updateStory(dt) {
     const L = layout.story;
     if (S.y > L.top + L.h) return;
     const p = clamp((S.y - L.top) / (L.h - S.H));
     const { W, H } = S;
+    const autoRunning = auto.state === AUTO.STARTING || auto.state === AUTO.PLAYING;
 
     // opening intro video & Spider-Man film dissolve:
     // Film is on top (z-index 5). As user scrolls from p = 0.004 to p = 0.045,
@@ -478,19 +516,22 @@
     }
 
     if (introVideo) {
-      if (filmFade >= 0.98 && !introVideo.paused) {
-        introVideo.pause();
+      if (filmFade >= 0.98 || autoRunning) {
+        if (!introVideo.paused) introVideo.pause();
       } else if (filmFade < 0.5 && introVideo.paused && S.entered && !introVideo.ended) {
         introVideo.play().catch(() => {});
       }
     }
 
-    // Direct, responsive frame mapping:
-    // Lenis already applies continuous physics damping to scroll position,
-    // so targetFallF is already continuous. Direct mapping ensures every frame
-    // renders cleanly with zero lag, zero stutter, and zero frame skipping.
+    // Frame-rate-independent exponential smoothing eliminates single-frame dt jitter
+    // during Auto Experience and fast scroll while snapping on large jumps.
     const targetFallF = frameAt(p);
-    S.smoothFallF = (lenis && !reduce) ? targetFallF : lerp(S.smoothFallF ?? targetFallF, targetFallF, 0.4);
+    if (S.smoothFallF === undefined || reduce || Math.abs(targetFallF - S.smoothFallF) > 35) {
+      S.smoothFallF = targetFallF;
+    } else {
+      const follow = 1 - Math.exp(-26 * (dt / 1000));
+      S.smoothFallF = lerp(S.smoothFallF, targetFallF, follow);
+    }
     if (filmFade > 0.005) {
       const img = filmFall.render(S.smoothFallF);
       if (img) ambient.draw(img);
@@ -514,10 +555,17 @@
     placeWorld(p, travel, alpha, shockT);
 
     // hero tips backwards into the shaft
-    const he = sstep(0, 0.05, p);
-    hero.style.transform = `perspective(900px) translate3d(0,${f1(-he * 26)}vh,${f1(-he * 700)}px) rotateX(${f1(he * 48)}deg)`;
-    hero.style.opacity = f2(1 - sstep(0.012, 0.05, p));
-    hero.style.visibility = p > 0.06 ? 'hidden' : 'visible';
+    if (p <= 0.06) {
+      S.heroHidden = false;
+      const he = sstep(0, 0.05, p);
+      hero.style.transform = `perspective(900px) translate3d(0,${f1(-he * 26)}vh,${f1(-he * 700)}px) rotateX(${f1(he * 48)}deg)`;
+      hero.style.opacity = f2(1 - sstep(0.012, 0.05, p));
+      hero.style.visibility = 'visible';
+    } else if (!S.heroHidden) {
+      S.heroHidden = true;
+      hero.style.opacity = '0';
+      hero.style.visibility = 'hidden';
+    }
 
     // impact flash at the cut
     const fl = bell(p, 0.435, CUT, 0.51);
@@ -584,12 +632,10 @@
   function impact(power) {
     if (!reduce) {
       stageInner.classList.remove('is-shake');
-      void stageInner.offsetWidth;
-      stageInner.classList.add('is-shake');
+      requestAnimationFrame(() => stageInner.classList.add('is-shake'));
     }
     hud.classList.remove('is-pulse');
-    void hud.offsetWidth;
-    hud.classList.add('is-pulse');
+    requestAnimationFrame(() => hud.classList.add('is-pulse'));
     Sound.boom(power);
   }
 
@@ -669,14 +715,17 @@
   }
 
   // ---------- portal: he walks out, the tunnel flies past you ----------
-  function updatePortal() {
+  function updatePortal(dt) {
     const L = layout.portal;
     if (S.y + S.H < L.top || S.y > L.top + L.h) { S.portalOpen = 0; return; }
     const w = clamp((S.y - L.top) / (L.h - S.H));
     const targetPortalF = norm(w, 0.02, 0.76) * (PORTAL_N - 1);
-    S.smoothPortalF = (S.smoothPortalF === undefined || lenis || reduce)
-      ? targetPortalF
-      : lerp(S.smoothPortalF, targetPortalF, 0.28);
+    if (S.smoothPortalF === undefined || reduce || Math.abs(targetPortalF - S.smoothPortalF) > 30) {
+      S.smoothPortalF = targetPortalF;
+    } else {
+      const follow = 1 - Math.exp(-24 * (dt / 1000));
+      S.smoothPortalF = lerp(S.smoothPortalF, targetPortalF, follow);
+    }
     filmPortal.render(S.smoothPortalF);
 
     const push = sstep(0.76, 1, w);
@@ -1301,12 +1350,24 @@
       if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
       else window.scrollTo(0, 0);
     }
-    if (introVideo && !introVideo.paused && window.scrollY < 40) introVideo.pause();
+    if (introVideo && !introVideo.paused) introVideo.pause();
     Sound.pauseCinematic();
     auto.progress = currentProgress();
     auto.from = auto.progress;
     auto.duration = Math.max(600, AUTO_DURATION_MS * (1 - auto.from));
     auto.startedAt = performance.now() + 420;
+
+    // Pre-warm the upcoming frame window during the 420ms starting ramp.
+    const startY = auto.from * max;
+    if (layout.story && startY <= layout.story.top + layout.story.h) {
+      const sp = clamp((startY - layout.story.top) / (layout.story.h - S.H));
+      fall.request(frameAt(sp), fall.ahead);
+    }
+    if (!S.portalPrimed && layout.portal && (startY + S.H * 4 >= layout.portal.top || auto.from > 0.65)) {
+      S.portalPrimed = true;
+      portal.prime();
+    }
+
     setAutoState(AUTO.STARTING);
     renderAutoProgress(true);
   }
@@ -1378,22 +1439,25 @@
     step(now);
   }
   function step(now) {
-    const dt = Math.min(64, now - last);
+    const dt = Math.min(64, Math.max(1, now - last));
     last = now;
 
     if (auto.state === AUTO.STARTING && now >= auto.startedAt) playAutoAssist(now);
+    let autoTargetY = null;
     if (auto.state === AUTO.PLAYING && !html.classList.contains('menu-open')) {
       const elapsed = clamp((now - auto.startedAt) / auto.duration);
       auto.progress = lerp(auto.from, 1, cinematicEase(elapsed));
-      const targetY = auto.progress * maxScroll();
-      if (lenis) lenis.scrollTo(targetY, { immediate: true, force: true });
-      else window.scrollTo(0, targetY);
+      autoTargetY = auto.progress * maxScroll();
+      if (lenis) lenis.scrollTo(autoTargetY, { immediate: true, force: true });
+      else window.scrollTo(0, autoTargetY);
       renderAutoProgress();
       if (elapsed >= 1) completeAutoAssist();
     }
 
     if (lenis) lenis.raf(now);
-    const y = window.scrollY;
+    const y = autoTargetY !== null
+      ? autoTargetY
+      : (lenis && typeof lenis.scroll === 'number' ? lenis.scroll : window.scrollY);
     S.vel = lerp(S.vel, y - S.y, 0.3);
     S.y = y;
     S.t = now / 1000;
@@ -1408,12 +1472,12 @@
     }
 
     updateSpotlight();
-    updateStory();
+    updateStory(dt);
     updateWork();
     updateAbout();
     updateMarquee(dt);
     updateServices();
-    updatePortal();
+    updatePortal(dt);
     updateHud();
     updateCursor();
     Sound.update();
