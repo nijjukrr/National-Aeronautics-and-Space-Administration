@@ -1013,11 +1013,11 @@
   // ---------- smooth scroll ----------
   const lenis = typeof window.Lenis === 'function'
     ? new window.Lenis({
-      duration: 1.65,
+      duration: 1.35,
       easing: (t) => 1 - Math.pow(1 - t, 4),
       smoothWheel: !reduce,
-      wheelMultiplier: 0.48,
-      touchMultiplier: 0.8,
+      wheelMultiplier: 0.72,
+      touchMultiplier: 1.1,
     })
     : null;
   if (lenis) lenis.stop();
@@ -1298,7 +1298,7 @@
   const autoAssistTitle = $('.hud-assist-copy strong', autoAssistBtn);
   const autoAssistHint = $('.hud-assist-copy small', autoAssistBtn);
   const AUTO = Object.freeze({ IDLE: 'idle', STARTING: 'starting', PLAYING: 'playing', PAUSED: 'paused', COMPLETED: 'completed' });
-  const AUTO_DURATION_MS = 120000;
+  const AUTO_DURATION_MS = 72000;
   const AUTO_RAMP = 0.08;
   const auto = { state: AUTO.IDLE, progress: 0, from: 0, startedAt: 0, duration: AUTO_DURATION_MS, pauseReason: '' };
 
