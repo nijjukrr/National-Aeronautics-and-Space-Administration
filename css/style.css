@@ -95,7 +95,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .loader.is-ready .loader-actions { opacity: 1; transform: none; pointer-events: auto; }
 .loader.is-revealing .loader-shaft,
 .loader.is-revealing .loader-bottom { opacity: 0; pointer-events: none; }
-.loader.is-out { opacity: 0; visibility: hidden; }
+.loader.is-out { opacity: 0; visibility: hidden; pointer-events: none; }
 .loader.is-out .loader-shaft { width: 60vw; opacity: 0; }
 
 /* ---------- nav ---------- */
@@ -108,7 +108,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .nav-menu { justify-self: start; padding: 6px 0; }
 .nav-mark { justify-self: center; text-align: center; }
 .nav-mark em { font-style: normal; color: var(--ash); margin-left: .6em; }
-.nav-right { justify-self: end; display: flex; gap: 28px; align-items: center; }
+.nav-right { justify-self: end; display: flex; gap: 18px; align-items: center; white-space: nowrap; }
 .nav-sound { display: inline-flex; gap: 10px; align-items: center; padding: 6px 0; }
 .bars { display: inline-flex; gap: 2px; align-items: flex-end; height: 10px; }
 .bars b { width: 2px; height: 2px; background: currentColor; transition: height .3s; }
@@ -608,6 +608,7 @@ a.exp-card:hover { border-color: var(--molten); background: rgba(255,178,63,.05)
   .nav { grid-template-columns: 1fr auto; }
   .nav-mark { display: none; }
   .nav-right { gap: 18px; }
+  .nav-link { display: none; }
   .hud { grid-template-columns: 1fr 1fr; }
   .hud-center { justify-content: flex-end; min-width: 0; }
   .hud-bar { display: none; }
