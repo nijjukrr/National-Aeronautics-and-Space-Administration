@@ -678,7 +678,7 @@
   function updateAbout() {
     const L = layout.about;
     if (S.y + S.H < L.top || S.y > L.top + L.h) return;
-    const m = norm(S.y, L.top - S.H * 0.7, L.top + L.h * 0.5 - S.H * 0.35);
+    const m = norm(S.y, L.top - S.H * 0.65, L.top + L.h * 0.32 - S.H * 0.25);
     const N = words.length;
     const head = m * (N + 5);
     for (let i = 0; i < N; i++) {
@@ -1041,6 +1041,10 @@
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && html.classList.contains('menu-open')) setMenu(false); });
   $$('.menu-list a').forEach((a) => a.addEventListener('pointerenter', () => { menuImg.src = a.dataset.img; }));
 
+  const jumpVeil = $('#jumpVeil');
+  let jumpTimer = 0;
+  let jumpUnlockTimer = 0;
+
   function targetY(key) {
     if (key === 'top') return 0;
     if (key.startsWith('story:')) {
@@ -1052,19 +1056,55 @@
       const i = +key.slice(5);
       return L.top + (i / (screens.length - 1)) * 0.88 * (L.h - S.H);
     }
+    if (key === 'about' && layout.about) {
+      return layout.about.top + Math.max(0, Math.min(layout.about.h * 0.26, S.H * 0.26));
+    }
     if (key === 'contact') return document.documentElement.scrollHeight - S.H;
     return layout[key] ? layout[key].top : 0;
   }
+  function applyInstantJump(y) {
+    S.y = y;
+    S.vel = 0;
+    if (layout.story) {
+      const sp = clamp((y - layout.story.top) / (layout.story.h - S.H));
+      S.lastP = sp;
+      S.storyP = sp;
+      S.smoothFallF = frameAt(sp);
+      if (sp < 0.98) fall.request(S.smoothFallF, fall.ahead);
+    }
+    if (layout.portal) {
+      const wp = clamp((y - layout.portal.top) / (layout.portal.h - S.H));
+      S.smoothPortalF = norm(wp, 0.0, 0.84) * (PORTAL_N - 1);
+    }
+    if (introVideo && y > 40 && !introVideo.paused) introVideo.pause();
+    if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
+    else scrollTo(0, y);
+    step(performance.now());
+  }
   function jump(key) {
     if (!S.entered) return;
+    if (typeof pauseAutoAssist === 'function') pauseAutoAssist('navigation');
+    clearTimeout(jumpTimer);
+    clearTimeout(jumpUnlockTimer);
     if (!S.portalPrimed && (key === 'portal' || key === 'services' || key === 'contact' || key === 'about')) {
       S.portalPrimed = true;
       portal.prime();
     }
     const y = targetY(key);
-    const dist = Math.abs(y - scrollY);
-    if (lenis) lenis.scrollTo(y, { duration: clamp((dist / S.H) * 0.22, 1.2, 5), easing: easeInOut, force: true });
-    else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
+    const dist = Math.abs(y - S.y);
+    if (reduce || dist <= S.H * 2.2 || !jumpVeil) {
+      if (lenis) lenis.scrollTo(y, { duration: clamp((dist / S.H) * 0.35, 0.7, 1.4), easing: easeInOut, force: true });
+      else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
+      return;
+    }
+    // Cross-dissolve cleanly over long jumps so intermediate story/flash/card transitions never clash or stutter.
+    jumpVeil.classList.add('is-active');
+    jumpTimer = setTimeout(() => {
+      applyInstantJump(y);
+      requestAnimationFrame(() => {
+        jumpVeil.classList.remove('is-active');
+      });
+    }, 280);
   }
   document.addEventListener('click', (e) => {
     const go = e.target.closest('[data-go]');
