@@ -1086,10 +1086,10 @@
     setTimeout(() => { copyBtn.textContent = 'Copy email'; }, 2200);
   });
 
-  // Lisbon clock
+  // Chennai clock (IST)
   const clock = $('#clock');
   const tick = () => {
-    try { clock.textContent = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' }).format(new Date()); }
+    try { clock.textContent = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date()); }
     catch { clock.textContent = new Date().toTimeString().slice(0, 5); }
   };
   tick(); setInterval(tick, 15000);
