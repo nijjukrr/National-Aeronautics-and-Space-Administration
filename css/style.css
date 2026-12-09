@@ -457,7 +457,7 @@ html.has-cursor .cursor { display: block; }
 /* =========================================================
    WORK
    ========================================================= */
-.work { position: relative; height: 520vh; }
+.work { position: relative; height: 760vh; }
 .work-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; perspective: 1500px; perspective-origin: 50% 30%; }
 .screen {
   position: absolute; inset: 7vh 4.5vw;
@@ -490,7 +490,8 @@ html.has-cursor .cursor { display: block; }
 .screen-meta p { font-family: var(--serif); font-size: clamp(16px, 1.25vw, 20px); line-height: 1.3; color: var(--bone); margin-bottom: 14px; }
 .screen-meta dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 11px; font-variation-settings: "wdth" 88; letter-spacing: .04em; color: var(--ash); }
 .screen-meta dd { color: var(--bone); }
-.screen-cta { position: absolute; right: 20px; bottom: 20px; z-index: 3; font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; font-variation-settings: "wdth" 88; padding: 1.2em 1.9em; border: 1px solid rgba(239,231,218,.4); border-radius: 999px; transition: background .3s, color .3s, border-color .3s; }
+.screen-actions { position: absolute; right: 20px; bottom: 20px; z-index: 3; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.screen-cta { position: static; font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; font-variation-settings: "wdth" 88; padding: 1.2em 1.9em; border: 1px solid rgba(239,231,218,.4); border-radius: 999px; transition: background .3s, color .3s, border-color .3s; }
 .screen-cta:hover { background: var(--c); border-color: var(--c); color: #000; }
 .screen-mark { position: absolute; right: 22%; top: 24%; z-index: 3; font-size: clamp(16px, 1.6vw, 28px); font-weight: 800; font-variation-settings: "wdth" 100; color: var(--bone); }
 
@@ -615,7 +616,7 @@ html.has-cursor .cursor { display: block; }
   .disc { top: 44%; width: 74vw; }
   .screen-meta { left: 14px; right: 14px; bottom: 76px; width: auto; }
   .screen-meta p { display: none; }
-  .screen-cta { left: 14px; right: auto; bottom: 16px; }
+  .screen-actions { left: 14px; right: 14px; bottom: 16px; justify-content: flex-start; }
   .screen-mark { right: 8%; top: 18%; }
   .screen-bar { grid-template-columns: 1fr auto; }
   .screen-bar span:first-child { display: none; }

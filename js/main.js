@@ -784,7 +784,7 @@
     if (ch <= 1) read = `Altitude ${fmtAlt(lerp(12400, 0, clamp(p / CUT)))} m`;
     else if (ch <= 3) read = 'Ground level';
     else if (ch === 4) read = 'Index of work';
-    else if (ch === 5) read = `Case ${(S.workCase || 0) + 1} of 4`;
+    else if (ch === 5) read = `Case ${(S.workCase || 0) + 1} of ${screens.length}`;
     else read = `${Math.round(pct * 100)}% down`;
     if (read !== hudState.read) { hudState.read = read; hudRead.textContent = read; }
     const b = Math.round(pct * 1000);
@@ -1298,7 +1298,7 @@
   const autoAssistTitle = $('.hud-assist-copy strong', autoAssistBtn);
   const autoAssistHint = $('.hud-assist-copy small', autoAssistBtn);
   const AUTO = Object.freeze({ IDLE: 'idle', STARTING: 'starting', PLAYING: 'playing', PAUSED: 'paused', COMPLETED: 'completed' });
-  const AUTO_DURATION_MS = 72000;
+  const AUTO_DURATION_MS = 78000;
   const AUTO_RAMP = 0.08;
   const auto = { state: AUTO.IDLE, progress: 0, from: 0, startedAt: 0, duration: AUTO_DURATION_MS, pauseReason: '' };
 
