@@ -457,7 +457,7 @@ html.has-cursor .cursor { display: block; }
 /* =========================================================
    WORK
    ========================================================= */
-.work { position: relative; height: 760vh; }
+.work { position: relative; height: 960vh; }
 .work-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; perspective: 1500px; perspective-origin: 50% 30%; }
 .screen {
   position: absolute; inset: 7vh 4.5vw;
@@ -568,13 +568,13 @@ html.has-cursor .cursor { display: block; }
 /* =========================================================
    CONTACT
    ========================================================= */
-.contact { position: relative; min-height: 100vh; padding: 20vh var(--gutter) 90px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6vh; background: var(--void); }
+.contact { position: relative; z-index: 2; min-height: 100vh; padding: 20vh var(--gutter) 90px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6vh; background: var(--void); }
 .contact-kicker { font-family: var(--serif); font-style: italic; font-size: clamp(20px, 2vw, 34px); color: var(--ash); }
 .contact-mail { display: inline-block; align-self: flex-start; font-size: clamp(34px, 7vw, 150px); line-height: .9; font-weight: 900; font-variation-settings: "wdth" 100; letter-spacing: -.05em; transition: color .3s; overflow-wrap: anywhere; }
 .contact-mail:hover { color: var(--molten); }
 .contact-grid { display: grid; grid-template-columns: 1fr 1fr auto; gap: 30px; align-items: end; padding-top: 30px; border-top: 1px solid rgba(239,231,218,.16); }
 .contact-social { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 15px; font-weight: 600; font-variation-settings: "wdth" 95; }
-.contact-social a { position: relative; }
+.contact-social a { position: relative; display: inline-block; padding: 6px 2px; }
 .contact-social a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform .4s cubic-bezier(.7,0,.2,1); }
 .contact-social a:hover::after { transform: scaleX(1); transform-origin: left; }
 .contact-time { font-family: var(--serif); font-size: 18px; line-height: 1.35; color: var(--ash); font-variant-numeric: tabular-nums; }

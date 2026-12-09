@@ -1077,13 +1077,20 @@
     } else jump(a.dataset.jump);
   });
 
-  // copy email
+  // copy email + mailto fallback feedback
   const copyBtn = $('#copyEmail');
-  copyBtn.addEventListener('click', async () => {
-    const email = copyBtn.dataset.email;
-    try { await navigator.clipboard.writeText(email); copyBtn.textContent = 'Copied'; }
-    catch { copyBtn.textContent = email; }
-    setTimeout(() => { copyBtn.textContent = 'Copy email'; }, 2200);
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      const email = copyBtn.dataset.email;
+      try { await navigator.clipboard.writeText(email); copyBtn.textContent = 'Copied'; }
+      catch { copyBtn.textContent = email; }
+      setTimeout(() => { copyBtn.textContent = 'Copy email'; }, 2200);
+    });
+  }
+  $$('a[href^="mailto:"]').forEach((a) => {
+    a.addEventListener('click', () => {
+      if (navigator.clipboard) navigator.clipboard.writeText('nishanthkr775@gmail.com').catch(() => {});
+    });
   });
 
   // Chennai clock (IST)
@@ -1298,7 +1305,7 @@
   const autoAssistTitle = $('.hud-assist-copy strong', autoAssistBtn);
   const autoAssistHint = $('.hud-assist-copy small', autoAssistBtn);
   const AUTO = Object.freeze({ IDLE: 'idle', STARTING: 'starting', PLAYING: 'playing', PAUSED: 'paused', COMPLETED: 'completed' });
-  const AUTO_DURATION_MS = 78000;
+  const AUTO_DURATION_MS = 84000;
   const AUTO_RAMP = 0.08;
   const auto = { state: AUTO.IDLE, progress: 0, from: 0, startedAt: 0, duration: AUTO_DURATION_MS, pauseReason: '' };
 
