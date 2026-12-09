@@ -507,6 +507,12 @@ html.has-cursor .cursor { display: block; }
 .manifesto .w.is-hot { color: var(--molten); }
 .about-cols { margin-top: 12vh; margin-left: auto; width: min(100%, 760px); display: grid; grid-template-columns: 1fr 1fr; gap: 40px; font-family: var(--serif); font-size: clamp(17px, 1.3vw, 21px); line-height: 1.4; color: var(--ash); }
 .about-cols p:first-child { color: var(--bone); }
+.exp-grid { margin-top: 8vh; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.exp-card { display: flex; flex-direction: column; gap: 10px; padding: 22px; border: 1px solid rgba(239,231,218,.16); border-radius: 6px; background: rgba(255,255,255,.02); transition: border-color .3s, background .3s; }
+a.exp-card:hover { border-color: var(--molten); background: rgba(255,178,63,.05); }
+.exp-tag { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--molten); }
+.exp-card h3 { font-size: clamp(18px, 1.5vw, 24px); font-weight: 800; letter-spacing: -.02em; color: var(--bone); }
+.exp-card p { font-family: var(--serif); font-size: 15px; line-height: 1.4; color: var(--ash); }
 
 .marquee { padding: 6vh 0 14vh; overflow: hidden; border-top: 1px solid rgba(239,231,218,.12); border-bottom: 1px solid rgba(239,231,218,.12); }
 .marquee-row { overflow: hidden; white-space: nowrap; }
@@ -621,6 +627,7 @@ html.has-cursor .cursor { display: block; }
   .screen-bar { grid-template-columns: 1fr auto; }
   .screen-bar span:first-child { display: none; }
   .about-cols { grid-template-columns: 1fr; gap: 20px; }
+  .exp-grid { grid-template-columns: 1fr; gap: 14px; }
   .svc a { grid-template-columns: 1fr; gap: 10px; }
   .svc-preview { display: none; }
   .contact-grid { grid-template-columns: 1fr; }

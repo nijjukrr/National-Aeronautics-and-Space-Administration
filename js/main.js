@@ -654,6 +654,7 @@
         return;
       }
       if (!sc.vis) { sc.el.style.visibility = 'visible'; sc.vis = true; }
+      sc.el.style.pointerEvents = (d >= -0.45 && d <= 0.45) ? 'auto' : 'none';
       let ty = 0, tz = 0, rx = 0, rz = 0, dim = 0;
       const side = i % 2 ? 1 : -1;
       if (d < 0) {
